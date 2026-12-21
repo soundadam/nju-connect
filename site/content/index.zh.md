@@ -1,7 +1,5 @@
 ---
 title: nju-connect
-aliases:
-  - /projects/soundconnect/
 excerpt: 南京大学校园 VPN 客户端：不动系统路由，只在本机开一个 SOCKS5 端口。
 weight: 20
 presentation:

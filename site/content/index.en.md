@@ -1,7 +1,5 @@
 ---
 title: nju-connect
-aliases:
-  - /projects/soundconnect/
 excerpt: A Nanjing University campus VPN client that leaves system routing alone and opens one local SOCKS5 port.
 weight: 20
 presentation:
