@@ -4,11 +4,9 @@ excerpt: A Nanjing University campus VPN client that leaves system routing alone
 weight: 20
 presentation:
   category: Campus network / CLI + macOS
-  label: Install with Homebrew
   command:
     - brew trust --tap soundadam/tap
     - brew install --cask soundadam/tap/nju-connect
-  note: No route changes. No DNS changes. No background service.
 registry:
   github: soundadam/nju-connect
   docs: https://github.com/soundadam/nju-connect#readme
@@ -18,9 +16,9 @@ release:
 modules:
   - type: promo
     description: >-
-      Connect to the NJU campus VPN and keep the system network as it was: the only thing a connection adds is a local SOCKS5 port, `127.0.0.1:1081`. Point an app at it when that app needs the campus network.
+      Connect to the NJU campus VPN without altering system networking. A running session exposes one local SOCKS5 port at `127.0.0.1:1081`; point only the apps that need campus access at it.
     line: >-
-      {title} {version} is open source under {license}-or-later and speaks both EasyConnect and aTrust gateways. macOS gets a menu bar app and a command line; Linux and Windows get the command line.
+      {title} {version} is open source under {license}-or-later and supports EasyConnect and aTrust gateways. macOS ships a menu bar app and CLI; Linux and Windows ship the CLI.
     actions:
       - label: Install guide (Chinese)
         url: "{docs}"
@@ -30,35 +28,33 @@ modules:
   - type: snapshot
     title: Why not the official client
     body: >-
-      Sangfor's EasyConnect and aTrust clients take over the whole machine once connected: they rewrite the routing table and DNS and leave a service running in the background. Every connection on the machine follows the VPN, which tends to collide with proxies, Tailscale and Docker networks. {title} does the opposite: it opens one stable SOCKS5 port on the loopback address, never touches routes, DNS or the firewall, and is gone when it exits.
+      Sangfor's EasyConnect and aTrust clients take over the host network on connect: they rewrite routes and DNS and install background services, colliding with local proxies, Tailscale, and Docker networks. {title} opens a single loopback SOCKS5 port instead. Routes, DNS, and firewall rules stay untouched, and nothing lingers after exit.
     note: >-
       Not affiliated with Nanjing University or Sangfor. The macOS app is ad-hoc signed and not notarized by Apple.
     metrics:
       - value: SOCKS5
-        label: "One port: `127.0.0.1:1081`"
+        label: "Default listener `127.0.0.1:1081`"
       - value: "0"
-        label: Route changes · DNS changes · system services
+        label: Route changes, DNS edits, or background services
       - value: "2"
-        label: "Gateways: EasyConnect and aTrust"
+        label: EasyConnect and aTrust gateways
       - value: "{version}"
         label: "Current release · {license}"
 
   - type: section
-    title: Only the traffic you choose goes to campus
-    index: 1/3
+    title: Route only what belongs on campus
     lede: >-
-      Whichever browser, terminal or download tool needs the library databases or a campus service gets `127.0.0.1:1081`; everything else stays direct, and existing proxies and overlay networks are unaffected. The menu bar shows connection state and live traffic, and can run a campus speed test.
+      Point a browser, terminal, or downloader at `127.0.0.1:1081` for library databases and internal services. Everything else goes direct, leaving existing proxies and overlay networks intact. The menu bar panel displays connection state, the last 30 seconds of throughput, and campus speed tests.
 
   - type: media
     image: menubar.svg
     alt: The nju-connect macOS menu bar panel, connected, showing the SOCKS5 endpoint, a campus speed test result and the last 30 seconds of traffic
-    caption: "The menu bar app: connect switch, SOCKS5 endpoint, `speed.nju.edu.cn` campus speed test and live traffic."
+    caption: "Menu bar panel: connect toggle, SOCKS5 endpoint, `speed.nju.edu.cn` speed test, and live traffic."
 
   - type: section
-    title: The command line and the menu bar are one program
-    index: 2/3
+    title: The menu bar drives the CLI
     lede: >-
-      `nju-connect setup` walks through gateway, account and password; `nju-connect connect` connects, and EasyConnect can move to the background with `--background`. `status --json` gives scripts stable machine-readable output, and `speedtest campus` measures the campus link directly. The menu bar app calls this same command line; there is no second implementation.
+      `nju-connect setup` configures gateway, account, and password; `nju-connect connect` starts the tunnel, with `--background` available on EasyConnect. Scripts query state with `nju-connect status --json` and test the campus path with `nju-connect speedtest campus`. The macOS menu bar app shells out to this same binary rather than duplicating protocol code.
 
   - type: media
     image: terminal.svg
@@ -66,8 +62,7 @@ modules:
     caption: "`nju-connect status` and `nju-connect speedtest campus`."
 
   - type: section
-    title: Passwords and sessions stay on the machine
-    index: 3/3
+    title: Credentials stay local
     lede: >-
-      The long-term password and the aTrust session live in owner-only (`0600`) files in the config directory, never in command-line arguments, environment variables or logs; an SMS code is used for that one login only. Status queries go over a local socket only you can reach, and output is redacted before it is shown.
+      Long-lived passwords and aTrust sessions are stored in owner-only 0600 files under the config directory rather than the OS keyring, never in CLI flags, environment variables, or logs. SMS codes are used once and discarded. Status queries travel over a private local socket and redact output before returning.
 ---
