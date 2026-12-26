@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	goruntime "runtime"
 	"syscall"
 	"time"
 
@@ -73,7 +74,11 @@ func newBackgroundRuntimeCommand(deps app.Deps) *cobra.Command {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			deps.Diagnostics = cmd.ErrOrStderr()
-			err = app.RunBackground(ctx, deps, handoff, ready, connectEvents(cmd.OutOrStdout()))
+			eventOutput := cmd.OutOrStdout()
+			if goruntime.GOOS == "windows" {
+				eventOutput = cmd.ErrOrStderr()
+			}
+			err = app.RunBackground(ctx, deps, handoff, ready, connectEvents(eventOutput))
 			// The parent stops waiting when ready closes, so log first.
 			code := exitStatus(err, cmd.ErrOrStderr())
 			_ = ready.Close()

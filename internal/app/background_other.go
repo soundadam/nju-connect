@@ -1,14 +1,17 @@
-//go:build !linux && !darwin
+//go:build !linux && !darwin && !windows
 
 package app
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 )
 
-func configureBackgroundProcess(*exec.Cmd) error {
-	return errors.New("background native runtime is not supported on this platform")
+func configureBackgroundCommand(*exec.Cmd, *os.File, *os.File, *os.File) (func(), error) {
+	return nil, errors.New("background native runtime is not supported on this platform")
 }
 
-func inheritedPipe(int) bool { return false }
+func BackgroundFiles() (*os.File, *os.File, error) {
+	return nil, nil, errors.New("background runtime: private handoff is unavailable")
+}

@@ -6,8 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -176,4 +178,71 @@ func parseTime(t *testing.T, value string) time.Time {
 		t.Fatal(err)
 	}
 	return parsed
+}
+
+func TestLocateExternalSpeedtestHelperAcrossPlatforms(t *testing.T) {
+	winDir := t.TempDir()
+	winExe := filepath.Join(winDir, "nju-connect.exe")
+	winHelper := filepath.Join(winDir, "librespeed-cli-nju-connect.exe")
+	if err := os.WriteFile(winHelper, []byte("PE"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := locateExternalSpeedtestHelper(
+		"windows",
+		"",
+		defaultExternalSpeedtestPrefixes("windows"),
+		func() (string, error) { return winExe, nil },
+		func(string) (string, error) { return "", errors.New("not found") },
+	)
+	if got != winHelper {
+		t.Fatalf("windows adjacent helper = %q, want %q", got, winHelper)
+	}
+
+	linuxPrefix := t.TempDir()
+	linuxPrefixBin := filepath.Join(linuxPrefix, "bin")
+	if err := os.MkdirAll(linuxPrefixBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	prefixHelper := filepath.Join(linuxPrefixBin, "librespeed-cli-nju-connect")
+	if err := os.WriteFile(prefixHelper, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got = locateExternalSpeedtestHelper(
+		"linux",
+		"",
+		[]string{linuxPrefix},
+		func() (string, error) { return filepath.Join(t.TempDir(), "nju-connect"), nil },
+		func(string) (string, error) { return "", errors.New("not found") },
+	)
+	if got != prefixHelper {
+		t.Fatalf("linux prefix helper = %q, want %q", got, prefixHelper)
+	}
+
+	linuxBinDir := t.TempDir()
+	realHelper := filepath.Join(linuxBinDir, "real-librespeed-cli")
+	if err := os.WriteFile(realHelper, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	symlinkHelper := filepath.Join(linuxBinDir, "librespeed-cli-nju-connect")
+	if err := os.Symlink(realHelper, symlinkHelper); err == nil {
+		expected, evalErr := filepath.EvalSymlinks(realHelper)
+		if evalErr != nil {
+			expected = realHelper
+		}
+		got = locateExternalSpeedtestHelper(
+			"linux",
+			"",
+			[]string{filepath.Join(t.TempDir(), "empty-prefix")},
+			func() (string, error) { return filepath.Join(t.TempDir(), "nju-connect"), nil },
+			func(name string) (string, error) {
+				if name == "librespeed-cli-nju-connect" {
+					return symlinkHelper, nil
+				}
+				return "", errors.New("not found")
+			},
+		)
+		if got != expected {
+			t.Fatalf("linux PATH symlink helper = %q, want %q", got, expected)
+		}
+	}
 }

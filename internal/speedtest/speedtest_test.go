@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/soundadam/nju-connect/internal/owneronly"
 )
 
 func TestAutoRoutePrefersDirectEvenWhenRuntimeIsConnected(t *testing.T) {
@@ -239,7 +241,10 @@ func TestStoreAtomicallyKeepsOnlyLastResult(t *testing.T) {
 		t.Fatalf("loaded=%#v err=%v", loaded, err)
 	}
 	info, _ := os.Stat(path)
-	if info.Mode().Perm() != 0o600 {
+	if !owneronly.Owned(path, info) || owneronly.Restricted(path, info, 0o600) != nil {
+		t.Fatalf("result file is not owner-only: %v", info.Mode())
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("mode = %o", info.Mode().Perm())
 	}
 }
@@ -273,7 +278,10 @@ func TestComponentInstallVerifiesAndPublishesAtomically(t *testing.T) {
 		t.Fatalf("progress = %v", progress)
 	}
 	info, _ := os.Stat(manager.Path())
-	if info.Mode().Perm() != 0o700 {
+	if !owneronly.Owned(manager.Path(), info) || owneronly.Restricted(manager.Path(), info, 0o700) != nil {
+		t.Fatalf("installed component is not owner-only: %v", info.Mode())
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
 		t.Fatalf("mode = %o", info.Mode().Perm())
 	}
 }
@@ -336,6 +344,39 @@ func TestComponentInstallRejectsWrongChecksum(t *testing.T) {
 	}
 	if _, err := os.Stat(manager.Path()); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("component remains: %v", err)
+	}
+}
+
+func TestComponentPathAndWindowsHelperEnv(t *testing.T) {
+	winManager := ComponentManager{
+		Root:  filepath.Join(t.TempDir(), "components"),
+		Asset: ComponentAsset{Version: "1.0.0", OS: "windows", Architecture: "amd64"},
+	}
+	if !strings.HasSuffix(winManager.Path(), "librespeed-cli.exe") {
+		t.Fatalf("windows component path = %q", winManager.Path())
+	}
+	if runtime.GOOS != "windows" {
+		linuxManager := ComponentManager{
+			Root:  filepath.Join(t.TempDir(), "components"),
+			Asset: ComponentAsset{Version: "1.0.0", OS: "linux", Architecture: "amd64"},
+		}
+		if !strings.HasSuffix(linuxManager.Path(), "librespeed-cli") {
+			t.Fatalf("linux component path = %q", linuxManager.Path())
+		}
+	}
+
+	winEnv := helperCommandEnvForOS("windows", func(key string) string {
+		if key == "SystemRoot" {
+			return `D:\WinNT`
+		}
+		return ""
+	})
+	if !contains(winEnv, `SystemRoot=D:\WinNT`) || !contains(winEnv, `PATH=D:\WinNT\System32`) {
+		t.Fatalf("windows helper env = %v", winEnv)
+	}
+	unixEnv := helperCommandEnvForOS("linux", func(string) string { return "" })
+	if len(unixEnv) != 1 || unixEnv[0] != "PATH=/usr/bin:/bin:/usr/sbin:/sbin" {
+		t.Fatalf("unix helper env = %v", unixEnv)
 	}
 }
 

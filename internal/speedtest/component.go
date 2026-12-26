@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/soundadam/nju-connect/internal/owneronly"
 )
 
 const maximumComponentSize int64 = 64 << 20
@@ -61,16 +63,19 @@ func DefaultComponentAsset() ComponentAsset {
 		} `json:"assets"`
 	}
 	_ = json.Unmarshal(componentCatalogJSON, &catalog)
-	assetMetadata := catalog.Assets[arch]
-	return ComponentAsset{
+	asset := ComponentAsset{
 		Version:       catalog.ComponentVersion,
 		HelperVersion: catalog.HelperVersion,
-		OS:            "darwin",
+		OS:            runtime.GOOS,
 		Architecture:  arch,
-		URL:           assetMetadata.URL,
-		Size:          assetMetadata.Size,
-		SHA256:        assetMetadata.SHA256,
 	}
+	if runtime.GOOS == "darwin" {
+		assetMetadata := catalog.Assets[arch]
+		asset.URL = assetMetadata.URL
+		asset.Size = assetMetadata.Size
+		asset.SHA256 = assetMetadata.SHA256
+	}
+	return asset
 }
 
 //go:embed component_catalog.json
@@ -81,7 +86,11 @@ func ComponentRoot(root string) string {
 }
 
 func (manager ComponentManager) Path() string {
-	return filepath.Join(manager.Root, manager.Asset.Version, manager.Asset.Architecture, HelperName)
+	name := HelperName
+	if runtime.GOOS == "windows" || manager.Asset.OS == "windows" {
+		name += ".exe"
+	}
+	return filepath.Join(manager.Root, manager.Asset.Version, manager.Asset.Architecture, name)
 }
 
 func (manager ComponentManager) ExecutablePath() string {
@@ -115,10 +124,7 @@ func (manager ComponentManager) Validate() error {
 	if err != nil {
 		return fmt.Errorf("inspect campus speed-test component: %w", err)
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 || info.Mode().Perm()&0o077 != 0 {
-		return errors.New("campus speed-test component has unsafe file properties")
-	}
-	if err := validateComponentOwner(info); err != nil {
+	if err := validateInstalledComponentFile(manager.Path(), info); err != nil {
 		return err
 	}
 	if manager.Asset.Size > 0 && info.Size() != manager.Asset.Size {
@@ -177,7 +183,7 @@ func (manager ComponentManager) Install(ctx context.Context, sink ProgressSink) 
 		copyErr = errors.New("downloaded component checksum does not match the catalog")
 	}
 	if copyErr == nil {
-		copyErr = temporary.Chmod(0o700)
+		copyErr = owneronly.Restrict(temporary, 0o700)
 	}
 	if copyErr == nil {
 		copyErr = temporary.Sync()
@@ -222,25 +228,17 @@ func (manager ComponentManager) validateIdentity() error {
 
 func ensurePrivateComponentPath(root, version, architecture string) error {
 	base := filepath.Dir(root)
-	if err := os.MkdirAll(base, 0o700); err != nil {
-		return fmt.Errorf("create campus speed-test component parent directory: %w", err)
-	}
 	paths := []string{base, root, filepath.Join(root, version), filepath.Join(root, version, architecture)}
 	for _, path := range paths {
-		if err := os.Mkdir(path, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := owneronly.MkdirAll(path); err != nil {
 			return fmt.Errorf("create campus speed-test component directory: %w", err)
 		}
 		info, err := os.Lstat(path)
-		if err != nil || !info.IsDir() {
+		if err != nil {
 			return errors.New("campus speed-test component directory is unsafe")
 		}
-		if err := validateComponentOwner(info); err != nil {
+		if err := validateAndProtectComponentDir(path, info); err != nil {
 			return err
-		}
-		if info.Mode().Perm()&0o077 != 0 {
-			if err := os.Chmod(path, 0o700); err != nil {
-				return errors.New("protect campus speed-test component directory")
-			}
 		}
 	}
 	return nil
@@ -289,10 +287,7 @@ func (manager ComponentManager) externalReady() error {
 	if err != nil {
 		return fmt.Errorf("inspect external campus speed-test helper: %w", err)
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 || info.Mode().Perm()&0o022 != 0 {
-		return errors.New("external campus speed-test helper has unsafe file properties")
-	}
-	return nil
+	return validateExternalComponentFile(manager.ExternalPath, info)
 }
 
 func (manager ComponentManager) openInstallSource(ctx context.Context) (io.Reader, func(), string, error) {

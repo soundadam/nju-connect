@@ -2,14 +2,18 @@ package app
 
 import (
 	"bytes"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/soundadam/nju-connect/internal/config"
 	"github.com/soundadam/nju-connect/internal/core"
+	"github.com/soundadam/nju-connect/internal/owneronly"
 	"github.com/soundadam/nju-connect/internal/runtime"
 	"github.com/soundadam/nju-connect/internal/runtimecontrol"
 	"github.com/soundadam/nju-connect/internal/sessiontoken"
@@ -68,14 +72,45 @@ func TestOpenPrivateBackgroundLogRejectsUnsafeTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
-		t.Fatalf("background log mode=%v", info.Mode().Perm())
+	if !owneronly.Owned(path, info) || owneronly.Restricted(path, info, 0o600) != nil {
+		t.Fatalf("background log not owner-only: %v", info.Mode())
 	}
-	if err := os.Chmod(path, 0o644); err != nil {
-		t.Fatal(err)
+	if goruntime.GOOS != "windows" {
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("background log mode=%v", info.Mode().Perm())
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := openPrivateBackgroundLog(path); err == nil {
+			t.Fatal("permissive background log was accepted")
+		}
 	}
-	if _, err := openPrivateBackgroundLog(path); err == nil {
-		t.Fatal("permissive background log was accepted")
+}
+
+func TestReadBackgroundReadinessWithTimer(t *testing.T) {
+	reader, writer := io.Pipe()
+	go func() {
+		_, _ = writer.Write([]byte{1})
+		_ = writer.Close()
+	}()
+	if err := readBackgroundReadinessWithTimer(reader, time.Second); err != nil {
+		t.Fatalf("readBackgroundReadinessWithTimer() = %v", err)
+	}
+
+	badReader, badWriter := io.Pipe()
+	go func() {
+		_, _ = badWriter.Write([]byte{'n'})
+		_ = badWriter.Close()
+	}()
+	if err := readBackgroundReadinessWithTimer(badReader, time.Second); err == nil {
+		t.Fatal("non-readiness byte was accepted")
+	}
+
+	slowReader, slowWriter := io.Pipe()
+	defer slowWriter.Close()
+	if err := readBackgroundReadinessWithTimer(slowReader, 25*time.Millisecond); err == nil {
+		t.Fatal("timed-out readiness succeeded")
 	}
 }
 

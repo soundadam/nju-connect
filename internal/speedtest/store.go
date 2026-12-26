@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/soundadam/nju-connect/internal/owneronly"
 )
 
 type Store struct {
@@ -22,15 +24,15 @@ func (store Store) Save(result Result) error {
 		return err
 	}
 	directory := filepath.Dir(store.Path)
-	if err := os.MkdirAll(directory, 0o700); err != nil {
+	if err := owneronly.MkdirAll(directory); err != nil {
 		return fmt.Errorf("create speed-test result directory: %w", err)
 	}
 	info, err := os.Lstat(directory)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
+	if err != nil {
 		return errors.New("speed-test result directory is unsafe")
 	}
-	if err := validateComponentOwner(info); err != nil {
-		return fmt.Errorf("validate speed-test result directory owner: %w", err)
+	if err := validateResultDir(directory, info); err != nil {
+		return err
 	}
 	payload, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
@@ -43,7 +45,7 @@ func (store Store) Save(result Result) error {
 	}
 	temporaryPath := temporary.Name()
 	defer os.Remove(temporaryPath)
-	if err := temporary.Chmod(0o600); err == nil {
+	if err := owneronly.Restrict(temporary, 0o600); err == nil {
 		_, err = temporary.Write(payload)
 	}
 	if err == nil {
@@ -70,11 +72,8 @@ func (store Store) Load() (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
-		return Result{}, errors.New("speed-test result file is unsafe")
-	}
-	if err := validateComponentOwner(info); err != nil {
-		return Result{}, fmt.Errorf("validate speed-test result owner: %w", err)
+	if err := validateResultFile(store.Path, info); err != nil {
+		return Result{}, err
 	}
 	data, err := os.ReadFile(store.Path)
 	if err != nil {

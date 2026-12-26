@@ -9,6 +9,8 @@ import (
 	"github.com/soundadam/nju-connect/internal/backend/atrust"
 	"github.com/soundadam/nju-connect/internal/config"
 	"github.com/soundadam/nju-connect/internal/credential"
+	"github.com/soundadam/nju-connect/internal/runtime"
+	"github.com/soundadam/nju-connect/internal/runtimecontrol"
 )
 
 // testEnv is an isolated state directory with owner-only file stores. It
@@ -67,6 +69,20 @@ func (env *testEnv) secret(path string) (string, error) {
 	}
 	value, err := store.Get()
 	return string(value), err
+}
+
+func (env *testEnv) serveRuntime() *runtimecontrol.Server {
+	env.t.Helper()
+	server, err := runtimecontrol.Serve(runtimecontrol.Path(env.paths.Root), func() runtimecontrol.Snapshot {
+		return runtimecontrol.Snapshot{
+			SchemaVersion: runtimecontrol.SchemaVersion, Running: true, State: "connected",
+			Profile: runtime.ProfileCommunityUTLSCompat, AccessEvidence: "available",
+		}
+	})
+	if err != nil {
+		env.t.Fatal(err)
+	}
+	return server
 }
 
 func TestUsageErrorWrapsItsCause(t *testing.T) {

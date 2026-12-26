@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strconv"
 	"time"
 
@@ -158,24 +159,49 @@ func promptATrustOAuthCode(ctx context.Context, deps Deps, request atrustbackend
 // or an absolute NJU_CONNECT_ATRUST_OAUTH_HELPER override. It is the
 // production Deps.OAuthHelper.
 func OAuthHelperPath() (string, bool) {
-	if configured := os.Getenv("NJU_CONNECT_ATRUST_OAUTH_HELPER"); configured != "" {
+	return oauthHelperPath(goruntime.GOOS, os.Getenv("NJU_CONNECT_ATRUST_OAUTH_HELPER"), os.Executable)
+}
+
+func oauthHelperPath(goos, configured string, executableFn func() (string, error)) (string, bool) {
+	if configured != "" {
 		if !filepath.IsAbs(configured) {
 			return "", false
 		}
-		if info, err := os.Stat(configured); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+		if validOAuthHelperExecutable(goos, configured) {
 			return configured, true
 		}
 		return "", false
 	}
-	executable, err := os.Executable()
-	if err != nil {
+	executable, err := executableFn()
+	if err != nil || executable == "" {
 		return "", false
 	}
-	candidate := filepath.Join(filepath.Dir(executable), "nju-connect-atrust-oauth-helper")
-	if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+	helperName := "nju-connect-atrust-oauth-helper"
+	if goos == "windows" {
+		helperName += ".exe"
+	}
+	candidate := filepath.Join(filepath.Dir(executable), helperName)
+	if validOAuthHelperExecutable(goos, candidate) {
 		return candidate, true
 	}
+	if resolved, err := filepath.EvalSymlinks(executable); err == nil && resolved != executable {
+		resolvedCandidate := filepath.Join(filepath.Dir(resolved), helperName)
+		if validOAuthHelperExecutable(goos, resolvedCandidate) {
+			return resolvedCandidate, true
+		}
+	}
 	return "", false
+}
+
+func validOAuthHelperExecutable(goos, path string) bool {
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return false
+	}
+	if goos == "windows" {
+		return info.Mode().IsRegular()
+	}
+	return info.Mode()&0o111 != 0
 }
 
 func runATrustOAuthHelper(

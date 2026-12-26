@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package runtimecontrol
 
@@ -6,9 +6,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"sync/atomic"
 	"testing"
 
+	"github.com/soundadam/nju-connect/internal/owneronly"
 	"github.com/soundadam/nju-connect/internal/runtime"
 )
 
@@ -26,8 +28,15 @@ func TestServeQueryAndCloseRemovesSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Lstat(path)
-	if err != nil || info.Mode().Perm() != 0o600 || info.Mode()&os.ModeSocket == 0 {
+	if err != nil {
 		t.Fatalf("socket = %v, err = %v", info, err)
+	}
+	if goruntime.GOOS == "windows" {
+		if !info.Mode().IsRegular() || !owneronly.Owned(path, info) || owneronly.Restricted(path, info, 0o600) != nil {
+			t.Fatalf("windows control file = %v", info)
+		}
+	} else if info.Mode().Perm() != 0o600 || info.Mode()&os.ModeSocket == 0 {
+		t.Fatalf("socket = %v", info)
 	}
 	snapshot, err := Query(path)
 	if err != nil || snapshot != liveSnapshot() {
