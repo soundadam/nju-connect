@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: soundadam.nju-connect
+PackageVersion: "@VERSION@"
+PackageLocale: en-US
+Publisher: soundadam
+PublisherUrl: https://soundadam.com/
+PublisherSupportUrl: https://github.com/soundadam/nju-connect/issues
+Author: soundadam
+PackageName: nju-connect
+PackageUrl: https://soundadam.com/en/projects/nju-connect/
+License: AGPL-3.0-or-later
+LicenseUrl: https://github.com/soundadam/nju-connect/blob/main/LICENSE
+ShortDescription: Nanjing University campus VPN client with local SOCKS5 proxy and system tray panel
+Description: >-
+  Native campus VPN client for Nanjing University supporting EasyConnect and
+  aTrust gateways. Exposes a single loopback SOCKS5 port (127.0.0.1:1081)
+  without altering system routes, DNS, or firewall rules, and includes a
+  system tray control panel alongside the CLI.
+Moniker: nju-connect
+Tags:
+  - vpn
+  - socks5
+  - proxy
+  - nju
+  - campus
+  - easyconnect
+  - atrust
+ReleaseNotesUrl: https://github.com/soundadam/nju-connect/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

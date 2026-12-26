@@ -1,0 +1,34 @@
+name: Ecosystem & Routing Request / 分流规则与生态接入建议
+description: Propose a missing NJU academic database domain/CIDR for PAC, a proxy/tool config recipe, or a package repository.
+title: "[Ecosystem]: "
+labels: ["ecosystem"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category / 类别
+      options:
+        - Academic database / campus domain missing from Auto-PAC (文献库或校内域名补充)
+        - Proxy / mesh coexistence recipe (sing-box / Mihomo / Tailscale / Surge 等)
+        - Research & dev workflow (SSH / VS Code / Zotero / WSL2 / NAS / Docker)
+        - Package manager or OS integration (Homebrew / Scoop / WinGet / .deb / AUR / Nix)
+    validations:
+      required: true
+
+  - type: textarea
+    id: target
+    attributes:
+      label: Target domain, CIDR, or tool / 目标域名、网段或工具
+      description: |
+        For academic databases or campus services, list the exact hostname(s) (including CDN/PDF redirect domains if any) and whether EasyConnect, aTrust, or both reach it.
+      placeholder: |
+        Domain: example-journal.org, pdf-cdn.example-journal.org
+        Verified via: curl --proxy socks5h://127.0.0.1:1081 -I https://example-journal.org
+    validations:
+      required: true
+
+  - type: textarea
+    id: config_snippet
+    attributes:
+      label: Tested configuration or notes / 已验证的配置片段或说明
+      description: Optional copy-pasteable snippet or setup notes for `docs/ecosystem.md` or `pac.go`.

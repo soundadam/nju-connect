@@ -3,7 +3,7 @@ title: nju-connect
 excerpt: 南京大学校园 VPN 客户端：不动系统路由，只在本机开一个 SOCKS5 端口。
 weight: 20
 presentation:
-  category: 校园网络 / CLI + macOS
+  category: 校园网络 / macOS · Windows · Linux
   command:
     - brew trust --tap soundadam/tap
     - brew install --cask soundadam/tap/nju-connect
@@ -16,7 +16,7 @@ release:
 modules:
   - type: promo
     description: 连上南大校园 VPN，系统网络照旧不动。连接后只在本机开一个 SOCKS5 端口 `127.0.0.1:1081`，哪个应用要走校园网，就把哪个应用指过去。
-    line: "{title} {version} 以 {license}-or-later 开源，支持 EasyConnect 与 aTrust 两种网关。macOS 提供菜单栏应用与命令行，Linux 与 Windows 提供命令行。"
+    line: "{title} {version} 以 {license}-or-later 开源，支持 EasyConnect 与 aTrust 两种网关。macOS 提供菜单栏应用，Windows 与 Linux 提供系统托盘与桌面控制面板，三端共用同一套命令行。"
     actions:
       - label: 安装说明
         url: "{docs}"
@@ -31,24 +31,33 @@ modules:
       - value: SOCKS5
         label: "默认监听 `127.0.0.1:1081`"
       - value: "0"
-        label: 路由改动、DNS 改动与常驻服务
-      - value: "2"
-        label: EasyConnect 与 aTrust 两种网关
+        label: 路由改动、DNS 改动与系统常驻服务
+      - value: "3"
+        label: macOS、Windows 与 Linux 桌面及命令行
       - value: "{version}"
         label: "当前版本 · {license}"
 
   - type: section
     title: 只有指定的流量走校园网
-    lede: 浏览器、终端或下载工具需要访问图书馆数据库与校内服务时，指到 `127.0.0.1:1081` 即可；其余流量照旧直连，原有代理与组网工具不受影响。菜单栏面板实时显示连接状态与最近 30 秒上下行流量，也能直接跑校园测速。
+    lede: 浏览器、文献管理、SSH 或代理分流工具需要访问图书馆数据库与校内服务器时，指到 `127.0.0.1:1081` 即可；其余流量照旧直连，原有代理与组网工具不受影响。macOS 菜单栏面板实时显示连接状态与最近 30 秒上下行流量，也能直接跑校园测速。
 
   - type: media
     image: menubar.svg
     alt: nju-connect macOS 菜单栏面板：校园 VPN 已连接，显示 SOCKS5 端点、校园测速结果与最近 30 秒上下行流量
-    caption: 菜单栏面板：连接开关、SOCKS5 端点、`speed.nju.edu.cn` 校园测速与实时流量。
+    caption: macOS 菜单栏面板：连接开关、SOCKS5 端点、`speed.nju.edu.cn` 校园测速与实时流量。
 
   - type: section
-    title: 菜单栏背后就是命令行
-    lede: "`nju-connect setup` 引导填好网关、账号与密码；`nju-connect connect` 发起连接，EasyConnect 后端可加 `--background` 转入后台。脚本用 `nju-connect status --json` 读状态，用 `nju-connect speedtest campus` 测校园链路。macOS 菜单栏应用直接调用这同一套命令行，不另写协议逻辑。"
+    title: Windows 与 Linux 桌面面板及本地分流
+    lede: "`nju-connect-desktop` 在 Windows 与 Linux 上提供系统托盘与桌面控制面板，内置校内文献自动分流 PAC（覆盖 `*.nju.edu.cn`、知网、IEEE、ACM、Springer、ScienceDirect 等域名与南大网段），并可生成 `sing-box`、`Mihomo`、`SSH ProxyCommand` 与 Zotero 的接入片段。"
+
+  - type: media
+    image: desktop.svg
+    alt: Windows 与 Linux 上的 nju-connect-desktop 控制面板与系统托盘，以及 127.0.0.1:1081 到浏览器 PAC、sing-box、SSH 与 Zotero 的按需分流示意
+    caption: Windows 与 Linux 桌面控制面板、系统托盘，以及 `127.0.0.1:1081` 的按需分流。
+
+  - type: section
+    title: 界面背后就是同一套命令行
+    lede: "`nju-connect setup` 引导填好网关、账号与密码；`nju-connect connect` 发起连接，EasyConnect 后端在三个平台上都能加 `--background` 转入后台。脚本用 `nju-connect status --json` 读状态，用 `nju-connect speedtest campus` 测校园链路。除 Homebrew 外，Windows 可用 Scoop 与 WinGet 安装，Linux 提供 `.deb`、AUR、Nix Flake 与 Docker 镜像。"
 
   - type: media
     image: terminal.svg
@@ -57,5 +66,5 @@ modules:
 
   - type: section
     title: 密码和会话只留在本机
-    lede: 长期密码与 aTrust 会话存在配置目录的 0600 文件里，仅当前用户可读，不进系统钥匙串，也不写入命令行参数、环境变量或日志；短信验证码只在当次登录使用。状态查询走私有本地 socket，输出先脱敏再返回。
+    lede: 长期密码与 aTrust 会话存在配置目录的仅本人可读文件里（Unix 上为 `0600`，Windows 上为仅当前用户可访问的受保护 DACL），不进系统钥匙串，也不写入命令行参数、环境变量或日志；短信验证码只在当次登录使用。状态查询走私有本地控制通道，输出先脱敏再返回。
 ---

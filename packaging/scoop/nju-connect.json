@@ -1,0 +1,49 @@
+{
+  "version": "@VERSION@",
+  "description": "Nanjing University campus VPN client with local SOCKS5 proxy and system tray control panel",
+  "homepage": "https://soundadam.com/projects/nju-connect/",
+  "license": {
+    "identifier": "AGPL-3.0-or-later",
+    "url": "https://github.com/soundadam/nju-connect/blob/main/LICENSE"
+  },
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/soundadam/nju-connect/releases/download/v@VERSION@/nju-connect-@VERSION@-windows-x86_64.zip",
+      "hash": "@WINDOWS_X86_64_SHA256@",
+      "extract_dir": "nju-connect-@VERSION@-windows-x86_64"
+    },
+    "arm64": {
+      "url": "https://github.com/soundadam/nju-connect/releases/download/v@VERSION@/nju-connect-@VERSION@-windows-aarch64.zip",
+      "hash": "@WINDOWS_AARCH64_SHA256@",
+      "extract_dir": "nju-connect-@VERSION@-windows-aarch64"
+    }
+  },
+  "bin": [
+    "nju-connect.exe",
+    "nju-connect-desktop.exe"
+  ],
+  "shortcuts": [
+    [
+      "nju-connect-desktop.exe",
+      "nju-connect"
+    ]
+  ],
+  "checkver": {
+    "github": "https://github.com/soundadam/nju-connect"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/soundadam/nju-connect/releases/download/v$version/nju-connect-$version-windows-x86_64.zip",
+        "extract_dir": "nju-connect-$version-windows-x86_64"
+      },
+      "arm64": {
+        "url": "https://github.com/soundadam/nju-connect/releases/download/v$version/nju-connect-$version-windows-aarch64.zip",
+        "extract_dir": "nju-connect-$version-windows-aarch64"
+      }
+    },
+    "hash": {
+      "url": "$baseurl/SHA256SUMS"
+    }
+  }
+}

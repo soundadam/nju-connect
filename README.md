@@ -1,152 +1,168 @@
 # nju-connect
 
-南京大学校园 VPN 的原生客户端：一个同时支持 EasyConnect 与 aTrust 的命令行程序，
-以及 macOS 菜单栏应用。连接后在本机提供 SOCKS5 代理（默认 `127.0.0.1:1081`），
-不改系统路由；密码保存在本机仅本人可读的文件里，不依赖系统钥匙串。
+简体中文 · [English](README.en.md) · [项目主页](https://soundadam.com/projects/nju-connect/) · [Releases 下载](https://github.com/soundadam/nju-connect/releases) · [分流与工具接入指南](docs/ecosystem.md)
 
-为什么不用深信服的官方客户端：EasyConnect / aTrust 连上后会接管整机网络，改写系统路由表和 DNS，
-并在后台常驻服务，整台机器的流量走向跟着 VPN 变，容易和代理、Tailscale、Docker 网络冲突。
-nju-connect 只在本机回环地址上开一个稳定的 SOCKS5 端口，哪个应用需要校园网就指向它，
-系统路由、DNS、防火墙都不碰，退出即结束。
+南京大学校园 VPN 的原生客户端：同时支持 **EasyConnect** 与 **aTrust** 两种网关，提供 **macOS 菜单栏应用**、**Windows 与 Linux 系统托盘及桌面控制面板**，以及三端共用的 **`nju-connect` 命令行**。
 
-项目主页：<https://soundadam.com/zh/projects/nju-connect/> ·
-下载：[Releases](https://github.com/soundadam/nju-connect/releases)
+连接后只在本机回环地址上提供一个 SOCKS5 端口（默认 `127.0.0.1:1081`），不建虚拟网卡，不改系统路由表、DNS 或防火墙，不在后台留系统级常驻服务；长期密码与会话保存在本机配置目录内仅当前用户可读的文件里，不依赖系统钥匙串。
+
+![macOS 菜单栏面板](site/img/menubar.svg)
+
+![Windows 与 Linux 桌面控制面板及按需分流](site/img/desktop.svg)
+
+![终端命令行状态与校园测速](site/img/terminal.svg)
+
+## 为什么不用深信服官方客户端
+
+| 维度 | 官方 EasyConnect / aTrust | `nju-connect` |
+| --- | --- | --- |
+| 网络影响 | 创建虚拟网卡并改写全局路由表与系统 DNS | 只监听本机回环 SOCKS5（默认 `127.0.0.1:1081`），0 路由与 DNS 改动 |
+| 后台驻留 | 安装系统级常驻守护服务与浏览器辅助进程 | 普通用户态进程，断开即退出，无特权后台残留 |
+| 代理与组网共存 | 易与 `sing-box`、`Mihomo`、`Tailscale`、`Docker`、`WSL2` 冲突 | 互不干扰；可直接作为 `sing-box` / `Mihomo` 的上游 SOCKS5 出站 |
+| 网关支持 | EasyConnect 与 aTrust 需分别安装两套客户端 | 同一程序内切换 EasyConnect 与 aTrust，共用同一监听端口 |
+| 桌面与无头支持 | 仅重型桌面客户端，不便在服务器或容器运行 | macOS 菜单栏、Windows/Linux 托盘面板、全功能 CLI、`systemd --user` 与 Docker |
+| 凭据与审计 | 闭源二进制 | `AGPL-3.0-or-later` 开源；本机 `0600` / 受保护 DACL 文件，密码不进参数或日志 |
 
 ## 安装
 
-macOS 与 Linux 用 Homebrew（macOS 上是菜单栏应用加 `nju-connect` 命令，Linux 上是 `nju-connect` 命令）：
+### macOS（Apple Silicon & Intel）
+
+使用 Homebrew 安装菜单栏应用 `nju-connect.app`、`nju-connect` 命令及校园测速组件：
 
 ```sh
-brew trust --tap soundadam/tap   # 信任整个 tap，校园测速依赖的 librespeed-cli-nju-connect 也在里面
+brew trust --tap soundadam/tap
 brew install --cask soundadam/tap/nju-connect
 ```
 
-也可以从 [Releases](https://github.com/soundadam/nju-connect/releases/latest) 直接下载，Release 页面上列着每个文件的 SHA-256：
+也可以从 [Releases](https://github.com/soundadam/nju-connect/releases/latest) 直接下载 `nju-connect-<版本>-macos-universal.zip`，把解压出的 `nju-connect.app` 拖入「应用程序」（命令行位于 `nju-connect.app/Contents/Helpers/nju-connect`）。
 
-- macOS：`nju-connect-<版本>-macos-universal.zip`，解压出的 `nju-connect.app` 放进「应用程序」；
-  命令行是 `nju-connect.app/Contents/Helpers/nju-connect`。
-- Linux：`nju-connect-<版本>-linux-<x86_64|aarch64>.tar.gz`；Windows：`nju-connect-<版本>-windows-<x86_64|aarch64>.zip`。
-  把里面的 `nju-connect`（Windows 上是 `nju-connect.exe`）放进 `PATH`。
+> [!NOTE]
+> macOS 应用为 ad-hoc 签名、未经 Apple 公证。Homebrew 安装时会自动清理隔离属性；手动下载解压后首次打开若被 Gatekeeper 拦截，可在「系统设置 › 隐私与安全性」点「仍要打开」，或执行：
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/nju-connect.app
+> ```
 
-macOS 应用只有 ad-hoc 签名、未经 Apple 公证。Homebrew 装的直接能打开；直接下载的第一次打开会被 Gatekeeper 拦下，
-到「系统设置 › 隐私与安全性」里点「仍要打开」，或者去掉隔离属性：
+### Windows（`x86_64` & `ARM64`）
+
+Windows 版同时包含命令行 `nju-connect.exe` 与带系统托盘的桌面控制面板 `nju-connect-desktop.exe`（内置校内与文献库自动分流 PAC）：
+
+- **Scoop**（自动配置命令与开始菜单快捷方式）：
+  ```powershell
+  scoop install https://github.com/soundadam/nju-connect/releases/latest/download/nju-connect.scoop.json
+  ```
+- **WinGet**：
+  ```powershell
+  winget install soundadam.nju-connect
+  ```
+- **便携压缩包**：从 [Releases](https://github.com/soundadam/nju-connect/releases/latest) 下载 `nju-connect-<版本>-windows-<x86_64|aarch64>.zip` 解压即可。Windows 可执行文件未购买商业代码签名，首次运行若弹出 SmartScreen 提示，点「更多信息 › 仍要运行」。
+
+### Linux（`x86_64` & `aarch64`）
+
+Linux 版同时包含 `nju-connect`、`nju-connect-desktop`（D-Bus `StatusNotifierItem` 托盘与桌面控制面板）、桌面启动器图标以及 `systemd --user` 服务单元：
+
+- **Debian / Ubuntu / WSL2（`.deb` 包）**：
+  从 [Releases](https://github.com/soundadam/nju-connect/releases/latest) 下载对应架构的 `.deb`：
+  ```sh
+  sudo apt install ./nju-connect_<版本>_amd64.deb   # ARM64 为 arm64.deb
+  ```
+- **Arch Linux（AUR）**：
+  使用 `yay` / `paru` 安装 `nju-connect-bin`，或使用仓库 [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) 构建。
+- **Homebrew on Linux**：
+  ```sh
+  brew trust --tap soundadam/tap
+  brew install --cask soundadam/tap/nju-connect
+  ```
+- **Nix / NixOS / Home Manager**：
+  ```sh
+  nix run github:soundadam/nju-connect -- --help
+  ```
+  [`flake.nix`](flake.nix) 同时导出 `nixosModules.default` 与 `homeManagerModules.default`（`services.nju-connect.enable = true;`）。
+- **便携归档**：从 [Releases](https://github.com/soundadam/nju-connect/releases/latest) 下载 `nju-connect-<版本>-linux-<x86_64|aarch64>.tar.gz`。
+- **Docker / Homelab / NAS（群晖 / TrueNAS / Unraid）**：
+  ```sh
+  docker compose run --rm nju-connect setup
+  docker compose up -d
+  ```
+  数据卷 `0700` 权限与局域网/Tailscale 转发说明见 [`compose.yaml`](compose.yaml) 与 [`docs/ecosystem.md`](docs/ecosystem.md#35-linux-服务器homelab-与-nas-容器网关群晖--truenas--unraid)。
+
+### 从源码构建
 
 ```sh
-xattr -dr com.apple.quarantine <解压出来的 nju-connect.app>
+go build -o bin/nju-connect ./cmd/nju-connect
+CGO_ENABLED=0 go build -o bin/nju-connect-desktop ./cmd/nju-connect-desktop
 ```
 
-Windows 版没有签名，SmartScreen 第一次运行时会警告。各平台能力差异见
-[`docs/architecture.md`](docs/architecture.md#platforms)。也可以从源码构建：
+## 快速上手
+
+### 图形界面
+
+- **macOS**：启动 `nju-connect.app`，点击菜单栏盾牌图标即可填写账号、切换 `EasyConnect` / `aTrust`、查看实时上下行流量或运行 `speed.nju.edu.cn` 校园测速。
+- **Windows / Linux**：启动 `nju-connect-desktop`（托盘常驻，左键打开控制面板，右键快捷连接/断开/复制 `127.0.0.1:1081`），可在面板「生态接入」卡片一键复制 `/proxy.pac` 自动分流链接、`sing-box`、`Mihomo` 或 `SSH` 配置。
+
+### 命令行
 
 ```sh
-go build -o nju-connect ./cmd/nju-connect
+nju-connect setup                 # 引导式配置网关后端、账号与密码
+nju-connect connect               # 在前台发起连接（不带子命令等同于 connect）
+nju-connect connect --background  # EasyConnect 后端转入后台运行（macOS / Linux / Windows 均支持）
+nju-connect status                # 查看连接状态、SOCKS5 监听地址与流量计数（--json 供脚本读取）
+nju-connect speedtest campus      # 测试到 speed.nju.edu.cn 的上下行带宽与延迟
+nju-connect disconnect            # 停止正在运行的后台连接
 ```
 
-然后：
+## 常用软件与科研场景接入
 
-```sh
-nju-connect setup     # 引导式设置：后端、网关、账号、密码
-nju-connect connect   # 连接；不带命令等同于 connect
-```
+把流量按需指到 `127.0.0.1:1081` 的完整可复制配置集中在 **[`docs/ecosystem.md`](docs/ecosystem.md)**：
 
-aTrust 协议部分使用了 [mythologyli/zju-connect](https://github.com/mythologyli/zju-connect)
-的客户端核心；EasyConnect 部分参考了
-[lyc8503/NJUConnect](https://github.com/lyc8503/NJUConnect) 的实现。感谢两个项目的作者和贡献者。
-本项目以 AGPL-3.0-or-later（AGPL 第 3 版或任何更新版本）发布，与南京大学、深信服均无隶属关系。
+- **[浏览器与文献库自动分流](docs/ecosystem.md#1-浏览器与文献库自动分流)**：独立 `nju-campus.pac`、ZeroOmega / SwitchyOmega、Firefox 容器配置，自动分流 `*.nju.edu.cn` 与知网、IEEE、ACM、Springer、ScienceDirect、Web of Science、Nature 等数据库。
+- **[`sing-box` 与 `Clash.Meta / Mihomo` 共存](docs/ecosystem.md#2-代理与组网软件共存)**：在保留 TUN / 全局代理与 `Tailscale` / `Docker` 的前提下把校园网段导向 `:1081`（含网关直连防环路规则与 [`integrations/sing-box/campus.json`](integrations/sing-box/campus.json)）。
+- **[SSH 与 VS Code Remote-SSH 直连课题组 GPU 服务器](docs/ecosystem.md#31-ssh-直连鼓楼仙林课题组-gpu-服务器与-escience-超算含-vs-code-remote-ssh)**：macOS / Linux `nc` 与 Windows `connect.exe` 的 `~/.ssh/config` 模板。
+- **[Zotero 全文抓取、校内 GitLab、WSL2 与 NAS 容器网关](docs/ecosystem.md#32-zotero-校外抓取论文全文-pdf)**：校外自动拉取已订阅 PDF、按域名限定 `git` 代理、Windows 11 与 WSL2 共享连接，以及 `systemd --user` / Docker 常驻部署。
 
 ## 更新
 
 ```sh
-nju-connect update          # 更新到最新版
-nju-connect update --check  # 只看有没有新版
-nju-connect update --auto off  # 关掉自动检查（on 再打开）
+nju-connect update             # 更新到最新版
+nju-connect update --check     # 只检查是否有新版
+nju-connect update --auto off  # 关闭终端里的每日更新提示（on 重新开启）
 nju-connect --version
 ```
 
-Homebrew 装的交给 `brew upgrade --cask`；直接下载的原地替换自己，`.app` 里的命令行连同整个 `nju-connect.app` 一起换，
-菜单栏应用重启后是新版。命令在终端里跑完时，知道有新版就在 stderr 提示一行，每天至多查一次。
-怎么判断安装方式、会发哪些网络请求见 [appkit](https://github.com/soundadam/appkit#更新)。
+Homebrew 安装的由 `brew upgrade --cask` 接管；直接下载的二进制或 `.app` 会原地替换自身。终端运行结束时若已知有新版本，每天至多在 `stderr` 提示一行（详见 [appkit](https://github.com/soundadam/appkit#更新)）。
 
-The rest of this README is developer documentation, in English.
+---
 
-## CLI setup
+## 命令行与配置细节
 
-`nju-connect setup` keeps everything in one state directory,
-`os.UserConfigDir()/nju-connect`: `config.toml` for non-secret settings, and
-the long-lived VPN password and the aTrust session in their own owner-only
-(`0600`) files next to it. nju-connect does not use the OS keyring on any
-platform (see [`docs/cli-contract.md`](docs/cli-contract.md#credential-storage)).
+`nju-connect setup` 将所有状态保存在同一目录 `os.UserConfigDir()/nju-connect`（可通过绝对路径环境变量 `NJU_CONNECT_CONFIG_DIR` 覆盖隔离）：`config.toml` 存放非敏感设置，长期 VPN 密码（`credential`）与 aTrust 会话（`atrust-client-data`）各自存放在仅当前用户可访问的文件中（Unix 为 `0600`，Windows 校验 Owner SID 并施加仅当前用户受保护 DACL）。完整命令行契约见 [`docs/cli-contract.md`](docs/cli-contract.md)。
 
-Run in a terminal, `nju-connect setup` is a guided wizard: it asks for the
-backend, the gateway, the aTrust sign-in method it discovers, the account and
-the password, with the saved values as defaults. Re-running it changes only
-what you answer or pass as flags; the listener, upstream proxy and TLS
-settings are kept. The first `connect` without a configuration offers the
-wizard too, and `nju-connect doctor` ends with the next command to run.
-
-When the gateway rejects the saved username or password, `connect` in a
-terminal asks for the password again (or a new account too), saves it, and
-signs in again. Without a terminal it stops with a `credential_rejected:` line.
-To fix a wrong password or account without connecting:
+当网关拒绝已保存的账号或密码时，终端下的 `connect` 会提示重新输入并保存；非终端模式下立即退出并在 `stderr` 输出 `credential_rejected:`。不发起连接直接修改账号或清理凭据：
 
 ```sh
-nju-connect account                  # show the saved account; a menu in a terminal
-nju-connect account set-password     # replace only the password
-nju-connect account set-username NEW # change the account, forgetting its aTrust session
-nju-connect account forget --session # sign in to aTrust from scratch next time
+nju-connect account                  # 查看当前账号（终端下打开交互菜单）
+nju-connect account set-password     # 仅更换保存的密码（脚本可加 --password-stdin）
+nju-connect account set-username NEW # 更换账号并清除旧 aTrust 会话
+nju-connect account forget --session # 下次重新完整登录 aTrust
 ```
 
-Scripts can pipe the password with `setup --password-stdin` or
-`account set-password --password-stdin`; piped input always gets plain line
-prompts. `TERM=dumb` or `NJU_CONNECT_ACCESSIBLE=1` does the same on a
-terminal, and is the fallback for a terminal that shows forms as stacked
-copies instead of redrawing them in place.
+在不支持光标重绘的终端里，设置 `TERM=dumb` 或 `NJU_CONNECT_ACCESSIBLE=1` 可退回纯文本行提示。`nju-connect dry-run` 可在不启动数据面的情况下验证 EasyConnect 鉴权握手。
 
-Running `nju-connect` with no command is equivalent to `nju-connect connect`
-and starts the native userspace runtime. Use `nju-connect dry-run` to validate
-authentication and the gateway handoff without starting the dataplane.
+## 双协议后端
 
-While a foreground or detached native runtime is active, `nju-connect status`
-queries its owner-only local control socket and prints only sanitized state.
-Use `nju-connect status --json` for the versioned machine-readable form, and
-add `--watch` to stream that snapshot once per second. A
-stopped runtime is reported explicitly and returns a nonzero status; the
-command does not infer liveness from a PID file or `runtime.log`.
-
-## Protocol backends
-
-nju-connect separates the application from the campus VPN protocol. The
-EasyConnect backend is the default. The aTrust backend uses the pinned
-AGPL-3.0 `mythologyli/zju-connect` client as its protocol core and runs in the
-foreground (see `docs/architecture.md`).
+默认后端为 `EasyConnect`；`aTrust` 后端封装了固定版本的 `mythologyli/zju-connect` 客户端核心并在前台维持会话（在 Linux 上可通过 `systemd --user` 托管后台常驻，架构细节见 [`docs/architecture.md`](docs/architecture.md)）：
 
 ```sh
-nju-connect backends --json                 # presentation-safe backend catalog
-nju-connect configure --backend atrust      # switch non-secret settings only
+nju-connect backends --json                 # 查看支持的网关后端目录
+nju-connect configure --backend atrust      # 切换后端（仅在未连接时允许修改）
 nju-connect setup --backend atrust --auth-type auth/psw
-nju-connect logout                          # forget saved aTrust session state
+nju-connect logout                          # 清除已保存的 aTrust 会话状态
 ```
 
-Both backends share the one CLI-owned SOCKS5 listener (default
-`127.0.0.1:1081`) and the saved VPN password. `configure` refuses to change
-the profile while a runtime is active. Set an absolute
-`NJU_CONNECT_CONFIG_DIR` to run against an isolated configuration directory.
+## 校园测速 (`speed.nju.edu.cn`)
 
-## Campus speed test
+`nju-connect speedtest` 仅针对南大校内 IPv4 测速站 `speed.nju.edu.cn` 测速：先探测宿主机直连路径，不可达时自动回退到当前运行中的 `nju-connect` 回环 SOCKS5 端口，并在输出中明确标注实际所走路径（`direct` 或 `nju-connect`）。
 
-`nju-connect speedtest` measures the pinned NJU campus IPv4 LibreSpeed target.
-It first tries the system's direct path. If that path is unavailable, an active
-nju-connect runtime may provide its owner-only loopback SOCKS5 path; otherwise
-the command asks the user to connect nju-connect and retry. Results always
-identify the selected path and never infer it from connection state alone.
-
-LibreSpeed is a separate third-party executable. The Cask depends on the
-`librespeed-cli-nju-connect` Formula, which builds the pinned upstream
-source with the SOCKS and structured-progress patches nju-connect needs;
-nju-connect neither embeds nor downloads it. Without Homebrew, point
-`NJU_CONNECT_LIBRESPEED_CLI` at a compatible absolute helper path. JSON and
-redirected modes fail closed instead of waiting for input. Useful machine
-interfaces are:
+测速依赖独立的 LGPL 第三方可执行文件 `librespeed-cli-nju-connect`（`nju-connect` 不内嵌也不在运行时私自下载它）。Homebrew Cask 会自动安装 `soundadam/tap/librespeed-cli-nju-connect`；其他平台将其放入系统目录、与 `nju-connect` 同级目录，或通过 `NJU_CONNECT_LIBRESPEED_CLI` 指定绝对路径即可：
 
 ```sh
 nju-connect speedtest campus --route auto --json
@@ -154,49 +170,29 @@ nju-connect speedtest component status --json
 nju-connect speedtest last --json
 ```
 
-The CLI retains only the latest compact result. The macOS UI separately keeps
-bounded local graph samples in its own preferences so the inspector can restore
-the previous curve; the client public IP is not stored.
+<a id="releases"></a>
+## 发布与构建 (Releases)
 
-## Releases
+发布产物命名、Homebrew Cask 与 `update` / `version` 行为遵循 [appkit](https://github.com/soundadam/appkit)。推送 `v*` 标签会触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
 
-Artifact names, the Cask and the `update` / `version` commands follow
-[appkit](https://github.com/soundadam/appkit). Pushing a `v*` tag runs the
-[release workflow](.github/workflows/release.yml): `scripts/package.sh`
-builds the universal macOS app on macOS and the Linux and Windows CLI
-archives on Linux, the workflow publishes them as one GitHub Release, and
-fills [`packaging/homebrew/nju-connect.rb`](packaging/homebrew/nju-connect.rb)
-with the version and SHA-256 for
-[soundadam/homebrew-tap](https://github.com/soundadam/homebrew-tap). The tag
-is the only version: release builds inject it as `main.version`. A tag with
-`-` is a prerelease and leaves the Cask alone; prerelease tags are
-`-alpha.N`, `-beta.N` or `-rc.N`, because the app's `CFBundleVersion` is
-derived from them (see `scripts/package.sh`).
-
-Every archive carries `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES` and the
-linked modules' license texts in `third_party_licenses/`; the app keeps the
-same files in `Contents/Resources`. The app is ad-hoc signed, not notarized.
+1. `scripts/package.sh` 在 macOS 上构建通用架构 `nju-connect.app`，在 Linux 上交叉编译 Linux（`.tar.gz` 与 `scripts/build-deb.sh` 生成的 `.deb`）及 Windows（`.zip`）的 CLI 与桌面控制面板，并收集全部链接模块的许可证文本到 `third_party_licenses/`；
+2. `scripts/render-manifests.sh` 生成 `SHA256SUMS` 并渲染 Homebrew、Scoop、WinGet 与 AUR 清单；
+3. 创建不可变 GitHub Release，非预发布标签自动推送更新到 [`soundadam/homebrew-tap`](https://github.com/soundadam/homebrew-tap)。
 
 ```sh
-make package VERSION=1.2.0   # this platform's release artifacts into dist/
+make check                   # 格式、单测、race、vet 与 goroutine 泄漏检查
+make build-platforms         # 交叉编译全平台 CLI 与桌面面板
+make package VERSION=1.2.0   # 在当前平台打包发布产物到 dist/
 ```
 
-## Project page
+## 项目主页与开发说明
 
-The page at <https://soundadam.com/zh/projects/nju-connect/> is written here,
-in [`site/`](site/): `site/content/index.<lang>.md` is the copy (schema:
-`.claude/rules/content-schema.md` in `soundadam/www-src`), `site/img/` the
-screenshots it names. soundadam.com imports `site/` as a Hugo module and
-renders it with the site's own layout. A push to `main` that touches `site/`
-sends `project-site` to `soundadam/www-src`, whose build takes this
-repository's newest `main` and publishes. A release that changes the version
-also bumps `release.version` there. An English page is `index.en.md`.
+- **项目主页源码**：[`site/`](site/) 作为 Hugo module 被 `soundadam.com` 导入并渲染为 <https://soundadam.com/projects/nju-connect/>（英文页为 `/en/projects/nju-connect/`）。
+- **macOS 本地联调**：`make macos-dev` 编译 CLI、菜单栏应用与 OAuth 辅助进程并运行；`make macos-preview` 打开模拟状态预览窗口（见 [`macos/README.md`](macos/README.md)）。
+- **贡献说明**：见 [`CONTRIBUTING.md`](CONTRIBUTING.md)；架构与平台对照表见 [`docs/architecture.md`](docs/architecture.md)。
 
-`docs/index.html` only redirects the former GitHub Pages address there.
+## 致谢与许可
 
-## macOS development
+aTrust 协议部分使用了 [mythologyli/zju-connect](https://github.com/mythologyli/zju-connect) 的客户端核心；EasyConnect 部分参考了 [lyc8503/NJUConnect](https://github.com/lyc8503/NJUConnect) 的实现。感谢两个项目的作者与贡献者。
 
-`make macos-dev` builds the CLI, menu-bar app, and aTrust OAuth helper, signs
-them with a local Apple Development identity, and runs the app against the
-freshly built CLI. `make macos-preview` opens the panel in a window with
-simulated states; see [`macos/README.md`](macos/README.md).
+本项目以 **AGPL-3.0-or-later**（GNU AGPL 第 3 版或任何更新版本）发布，第三方依赖许可索引见 [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES)。本项目与南京大学、深信服科技均无隶属关系。

@@ -1,0 +1,27 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=nju-connect
+GenericName=Campus VPN Client
+GenericName[zh_CN]=校园 VPN 客户端
+Comment=Nanjing University campus VPN client with local SOCKS5 proxy
+Comment[zh_CN]=南京大学校园 VPN 客户端（本地 SOCKS5 代理，不改系统路由）
+Exec=nju-connect-desktop
+TryExec=nju-connect-desktop
+Icon=nju-connect
+Terminal=false
+Categories=Network;Security;
+Keywords=VPN;NJU;SOCKS5;EasyConnect;aTrust;Campus;
+StartupNotify=false
+StartupWMClass=nju-connect-desktop
+Actions=ConnectBackground;Disconnect;
+
+[Desktop Action ConnectBackground]
+Name=Connect in Background (EasyConnect)
+Name[zh_CN]=后台连接 (EasyConnect)
+Exec=nju-connect connect --background
+
+[Desktop Action Disconnect]
+Name=Disconnect
+Name[zh_CN]=断开连接
+Exec=nju-connect disconnect

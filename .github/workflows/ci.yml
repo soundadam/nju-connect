@@ -35,6 +35,8 @@ jobs:
         run: go test -race ./...
       - name: cross build
         run: make build-platforms
+      - name: packaging scripts syntax
+        run: bash -n scripts/package.sh scripts/build-deb.sh scripts/render-manifests.sh
 
   core-macos:
     name: Core (Go, macOS)

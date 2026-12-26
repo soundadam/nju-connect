@@ -1,0 +1,20 @@
+[Unit]
+Description=nju-connect campus VPN runtime (local SOCKS5 proxy)
+Documentation=https://github.com/soundadam/nju-connect
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/nju-connect connect
+ExecStop=/usr/bin/nju-connect disconnect
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=default.target

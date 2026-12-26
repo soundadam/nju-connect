@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.6.0.schema.json
+
+PackageIdentifier: soundadam.nju-connect
+PackageVersion: "@VERSION@"
+PackageLocale: zh-CN
+Publisher: soundadam
+PublisherUrl: https://soundadam.com/
+PublisherSupportUrl: https://github.com/soundadam/nju-connect/issues
+Author: soundadam
+PackageName: nju-connect
+PackageUrl: https://soundadam.com/projects/nju-connect/
+License: AGPL-3.0-or-later
+LicenseUrl: https://github.com/soundadam/nju-connect/blob/main/LICENSE
+ShortDescription: 南京大学校园 VPN 客户端：本地 SOCKS5 代理与系统托盘控制面板，不改系统路由
+Description: >-
+  南京大学校园 VPN 原生客户端，支持 EasyConnect 与 aTrust 两种网关。连接后只在本机监听一个
+  SOCKS5 端口（默认 127.0.0.1:1081），不改动系统路由表、DNS 或防火墙，包含命令行与系统托盘控制面板。
+Tags:
+  - vpn
+  - socks5
+  - 代理
+  - 南京大学
+  - 校园网
+  - easyconnect
+  - atrust
+ReleaseNotesUrl: https://github.com/soundadam/nju-connect/releases/tag/v@VERSION@
+ManifestType: locale
+ManifestVersion: 1.6.0
