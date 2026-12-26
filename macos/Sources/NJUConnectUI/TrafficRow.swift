@@ -7,10 +7,13 @@ struct TrafficRow: View {
         VStack(alignment: .leading, spacing: 7) {
             PanelSectionTitle("Live traffic", caption: "Last 30 s")
 
-            PanelChart(series: [
-                MetricSparklineSeries(id: "download", samples: model.downloadRateSamples, color: .brand, filled: true),
-                MetricSparklineSeries(id: "upload", samples: model.uploadRateSamples, color: .secondary),
-            ])
+            PanelChart(
+                series: [
+                    MetricSparklineSeries(id: "download", samples: model.downloadRateSamples, color: .brand, filled: true),
+                    MetricSparklineSeries(id: "upload", samples: model.uploadRateSamples, color: .secondary),
+                ],
+                placeholder: "Sampling live traffic…"
+            )
 
             HStack(alignment: .top, spacing: 8) {
                 PanelStat(

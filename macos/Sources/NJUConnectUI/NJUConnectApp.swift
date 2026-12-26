@@ -22,6 +22,7 @@ struct NJUConnectApp: App {
             MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.window)
+        .windowResizability(.contentSize)
 #endif
     }
 }

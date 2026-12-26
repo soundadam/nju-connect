@@ -12,8 +12,9 @@ struct DashboardView: View {
             Divider()
             CampusSpeedSummaryRow(speedTest: speedTest)
 
-            // Only the sections below the fixed rows animate; the switch and
-            // the speed row never move under the pointer.
+            // The switch and the speed row stay fixed at the top; conditional
+            // rows below resize synchronously without animated removal transitions
+            // that could trap stale container height in MenuBarExtra(.window).
             VStack(spacing: 0) {
                 VPNContextRows(model: model)
 
@@ -22,13 +23,14 @@ struct DashboardView: View {
                 {
                     Divider()
                     TrafficRow(model: model)
-                        .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: model.scenario)
-            .animation(.easeOut(duration: 0.2), value: model.isReconfiguringCredentials)
         }
         .frame(width: 292)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            WindowSizeSynchronizer(width: 292, token: model.panelLayoutToken)
+        )
         .tint(.brand)
         .onAppear {
             model.setTrafficMonitoringActive(true)

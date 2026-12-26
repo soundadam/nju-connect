@@ -51,6 +51,7 @@ typealias NJUConnectCatalogCompletion = @MainActor @Sendable (NJUConnectBackendC
 
 @MainActor
 protocol NJUConnectControlling: AnyObject {
+    var onUnexpectedDisconnect: (@MainActor @Sendable (NJUConnectBackendError?) -> Void)? { get set }
     func readStatus(completion: @escaping NJUConnectStatusCompletion)
     func startStatusMonitoring(completion: @escaping NJUConnectStatusCompletion)
     func stopStatusMonitoring()
@@ -104,11 +105,17 @@ struct DoctorPayload: Decodable {
 
 @MainActor
 final class NJUConnectController: NJUConnectControlling {
+    var onUnexpectedDisconnect: (@MainActor @Sendable (NJUConnectBackendError?) -> Void)?
+
     private let decoder: JSONDecoder
+    private let helperURLOverride: URL?
+    private let helperEnvironmentOverride: [String: String]?
+    private let watchRetryDelay: Duration
     private var connectionProcess: Process?
     private var connectionInput: Pipe?
     private var connectionErrorText = ""
     private var didRequestVerification = false
+    private var didCompleteConnectionHandoff = false
     private var verificationHandler: (@MainActor @Sendable () -> Void)?
     private var connectionCompletion: NJUConnectActionCompletion?
     private var connectionOutputText = ""
@@ -117,8 +124,17 @@ final class NJUConnectController: NJUConnectControlling {
     private var statusMonitorBuffer = Data()
     private var statusMonitorCompletion: NJUConnectStatusCompletion?
     private var statusMonitorConfigured: Bool?
+    private var isStatusMonitoringRequested = false
+    private var statusMonitorRetryTask: Task<Void, Never>?
 
-    init() {
+    init(
+        helperURL: URL? = nil,
+        helperEnvironment: [String: String]? = nil,
+        watchRetryDelay: Duration = .seconds(1)
+    ) {
+        self.helperURLOverride = helperURL
+        self.helperEnvironmentOverride = helperEnvironment
+        self.watchRetryDelay = watchRetryDelay
         decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
     }
@@ -146,7 +162,32 @@ final class NJUConnectController: NJUConnectControlling {
 
     func startStatusMonitoring(completion: @escaping NJUConnectStatusCompletion) {
         stopStatusMonitoring()
+        guard helperExecutable() != nil else {
+            completion(.failure(NJUConnectBackendError(message: missingHelperMessage)))
+            return
+        }
+        isStatusMonitoringRequested = true
+        statusMonitorCompletion = completion
+        statusMonitorConfigured = nil
+        launchStatusMonitorProcess()
+    }
+
+    func stopStatusMonitoring() {
+        isStatusMonitoringRequested = false
+        statusMonitorRetryTask?.cancel()
+        statusMonitorRetryTask = nil
+        let process = statusMonitorProcess
+        clearStatusMonitorState(keepSubscription: false)
+        if process?.isRunning == true {
+            process?.terminate()
+        }
+    }
+
+    private func launchStatusMonitorProcess() {
+        guard isStatusMonitoringRequested, let completion = statusMonitorCompletion else { return }
         guard let executable = helperExecutable() else {
+            isStatusMonitoringRequested = false
+            clearStatusMonitorState(keepSubscription: false)
             completion(.failure(NJUConnectBackendError(message: missingHelperMessage)))
             return
         }
@@ -156,11 +197,10 @@ final class NJUConnectController: NJUConnectControlling {
         child.arguments = ["status", "--json", "--watch"]
         child.standardOutput = output
         child.standardError = FileHandle.nullDevice
+        child.environment = resolvedHelperEnvironment()
         statusMonitorProcess = child
         statusMonitorOutput = output
-        statusMonitorCompletion = completion
         statusMonitorBuffer.removeAll(keepingCapacity: true)
-        statusMonitorConfigured = nil
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             guard !data.isEmpty else { return }
@@ -168,23 +208,58 @@ final class NJUConnectController: NJUConnectControlling {
         }
         child.terminationHandler = { [weak self] finished in
             Task { @MainActor in
-                guard self?.statusMonitorProcess === finished else { return }
-                self?.clearStatusMonitorState()
+                guard let self, self.statusMonitorProcess === finished else { return }
+                output.fileHandleForReading.readabilityHandler = nil
+                let remainder = output.fileHandleForReading.readDataToEndOfFile()
+                if !remainder.isEmpty {
+                    self.consumeStatusMonitorData(remainder)
+                }
+                if !self.statusMonitorBuffer.isEmpty {
+                    self.consumeStatusMonitorData(Data("\n".utf8))
+                }
+                self.handleStatusMonitorTermination()
             }
         }
         do {
             try child.run()
         } catch {
-            clearStatusMonitorState()
-            completion(.failure(NJUConnectBackendError(message: "Unable to start status monitoring.")))
+            clearStatusMonitorState(keepSubscription: true)
+            readStatus { [weak self] result in
+                guard let self, self.isStatusMonitoringRequested else { return }
+                if case .success(let snapshot) = result {
+                    self.statusMonitorConfigured = snapshot.configured
+                }
+                self.statusMonitorCompletion?(result)
+                self.scheduleStatusMonitorRetry()
+            }
         }
     }
 
-    func stopStatusMonitoring() {
-        let process = statusMonitorProcess
-        clearStatusMonitorState()
-        if process?.isRunning == true {
-            process?.terminate()
+    private func handleStatusMonitorTermination() {
+        let shouldContinue = isStatusMonitoringRequested
+        clearStatusMonitorState(keepSubscription: shouldContinue)
+        guard shouldContinue else { return }
+        readStatus { [weak self] result in
+            guard let self, self.isStatusMonitoringRequested else { return }
+            if case .success(let snapshot) = result {
+                self.statusMonitorConfigured = snapshot.configured
+                self.statusMonitorCompletion?(.success(snapshot))
+            } else if case .failure(let error) = result {
+                self.statusMonitorCompletion?(.failure(error))
+            }
+            self.scheduleStatusMonitorRetry()
+        }
+    }
+
+    private func scheduleStatusMonitorRetry() {
+        guard isStatusMonitoringRequested, statusMonitorProcess == nil else { return }
+        statusMonitorRetryTask?.cancel()
+        let delay = watchRetryDelay
+        statusMonitorRetryTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self, self.isStatusMonitoringRequested else { return }
+            self.statusMonitorRetryTask = nil
+            self.launchStatusMonitorProcess()
         }
     }
 
@@ -221,6 +296,7 @@ final class NJUConnectController: NJUConnectControlling {
         child.standardInput = input
         child.standardOutput = output
         child.standardError = errors
+        child.environment = resolvedHelperEnvironment()
         child.terminationHandler = { finished in
             let errorData = errors.fileHandleForReading.readDataToEndOfFile()
             let errorText = String(decoding: errorData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -296,11 +372,13 @@ final class NJUConnectController: NJUConnectControlling {
         child.standardInput = input
         child.standardOutput = output
         child.standardError = errors
+        child.environment = resolvedHelperEnvironment()
         connectionProcess = child
         connectionInput = input
         connectionErrorText = ""
         connectionOutputText = ""
         didRequestVerification = false
+        didCompleteConnectionHandoff = false
         verificationHandler = verificationRequested
         connectionCompletion = completion
 
@@ -345,9 +423,10 @@ final class NJUConnectController: NJUConnectControlling {
     }
 
     func disconnect(completion: @escaping NJUConnectActionCompletion) {
-        if let process = connectionProcess, process.isRunning {
+        let process = connectionProcess
+        clearConnectionState()
+        if let process, process.isRunning {
             process.terminate()
-            clearConnectionState()
         }
         runCapture(arguments: ["disconnect"]) { _, code, errorText in
             if code == 0 {
@@ -372,6 +451,9 @@ final class NJUConnectController: NJUConnectControlling {
 
     private func consumeConnectionError(_ text: String) {
         connectionErrorText += text
+        if connectionErrorText.count > 8_192 {
+            connectionErrorText = String(connectionErrorText.suffix(8_192))
+        }
         if !didRequestVerification,
            connectionErrorText.localizedCaseInsensitiveContains("verification code")
         {
@@ -394,6 +476,9 @@ final class NJUConnectController: NJUConnectControlling {
         {
             let completion = connectionCompletion
             connectionCompletion = nil
+            verificationHandler = nil
+            didCompleteConnectionHandoff = true
+            connectionErrorText = ""
             completion?(.success(()))
         }
     }
@@ -443,13 +528,15 @@ final class NJUConnectController: NJUConnectControlling {
         )
     }
 
-    private func clearStatusMonitorState() {
+    private func clearStatusMonitorState(keepSubscription: Bool) {
         statusMonitorOutput?.fileHandleForReading.readabilityHandler = nil
         statusMonitorProcess = nil
         statusMonitorOutput = nil
-        statusMonitorCompletion = nil
         statusMonitorBuffer.removeAll(keepingCapacity: true)
-        statusMonitorConfigured = nil
+        if !keepSubscription {
+            statusMonitorCompletion = nil
+            statusMonitorConfigured = nil
+        }
     }
 
     private func finishConnection(process: Process, exitCode: Int32, errorHandle: FileHandle) {
@@ -460,12 +547,25 @@ final class NJUConnectController: NJUConnectControlling {
             connectionErrorText += String(decoding: remainder, as: UTF8.self)
         }
         let completion = connectionCompletion
+        let hadCompletedHandoff = didCompleteConnectionHandoff
         let errorText = connectionErrorText.trimmingCharacters(in: .whitespacesAndNewlines)
         clearConnectionState()
-        if exitCode == 0 {
-            completion?(.success(()))
-        } else {
-            completion?(.failure(NJUConnectBackendError(message: errorText.isEmpty ? "Connection failed." : errorText)))
+        if let completion {
+            if exitCode == 0 {
+                completion(.success(()))
+            } else {
+                completion(.failure(NJUConnectBackendError(message: errorText.isEmpty ? "Connection failed." : errorText)))
+            }
+        } else if hadCompletedHandoff {
+            let unexpectedError: NJUConnectBackendError?
+            if exitCode == 0, errorText.isEmpty {
+                unexpectedError = nil
+            } else {
+                unexpectedError = NJUConnectBackendError(
+                    message: errorText.isEmpty ? "Session disconnected unexpectedly." : errorText
+                )
+            }
+            onUnexpectedDisconnect?(unexpectedError)
         }
     }
 
@@ -475,6 +575,7 @@ final class NJUConnectController: NJUConnectControlling {
         connectionErrorText = ""
         connectionOutputText = ""
         didRequestVerification = false
+        didCompleteConnectionHandoff = false
         verificationHandler = nil
         connectionCompletion = nil
     }
@@ -494,6 +595,7 @@ final class NJUConnectController: NJUConnectControlling {
         child.arguments = arguments
         child.standardOutput = output
         child.standardError = errors
+        child.environment = resolvedHelperEnvironment()
         child.terminationHandler = { finished in
             let data = output.fileHandleForReading.readDataToEndOfFile()
             let errorData = errors.fileHandleForReading.readDataToEndOfFile()
@@ -507,7 +609,16 @@ final class NJUConnectController: NJUConnectControlling {
         }
     }
 
+    private func resolvedHelperEnvironment() -> [String: String] {
+        helperEnvironmentOverride ?? njuConnectHelperEnvironment()
+    }
+
     private func helperExecutable() -> URL? {
+        if let helperURLOverride,
+           FileManager.default.isExecutableFile(atPath: helperURLOverride.path)
+        {
+            return helperURLOverride
+        }
         let bundled = Bundle.main.bundleURL
             .appendingPathComponent("Contents/Helpers/nju-connect", isDirectory: false)
         if FileManager.default.isExecutableFile(atPath: bundled.path) {

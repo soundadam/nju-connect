@@ -15,6 +15,7 @@ struct CampusSpeedInspector: View {
             BandwidthSection(speedTest: speedTest)
         }
         .frame(width: 292)
+        .fixedSize(horizontal: false, vertical: true)
         .tint(.brand)
     }
 }

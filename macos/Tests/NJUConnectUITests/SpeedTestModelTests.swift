@@ -5,6 +5,7 @@ import XCTest
 final class SpeedTestModelTests: XCTestCase {
     @MainActor
     private final class FakeNJUConnectController: NJUConnectControlling {
+        var onUnexpectedDisconnect: (@MainActor @Sendable (NJUConnectBackendError?) -> Void)?
         var snapshot = NJUConnectRuntimeSnapshot(
             configured: true,
             running: true,
@@ -313,6 +314,10 @@ final class SpeedTestModelTests: XCTestCase {
         model.setTrafficMonitoringActive(false)
         XCTAssertEqual(model.rates.uploadBytesPerSecond, 0)
         XCTAssertEqual(model.rates.downloadBytesPerSecond, 0)
+        XCTAssertEqual(model.uploadRateSamples.count, 30)
+        XCTAssertEqual(model.downloadRateSamples.count, 30)
+
+        model.setServiceEnabled(false)
         XCTAssertTrue(model.uploadRateSamples.isEmpty)
         XCTAssertTrue(model.downloadRateSamples.isEmpty)
     }

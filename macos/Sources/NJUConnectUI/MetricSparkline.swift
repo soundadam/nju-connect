@@ -79,16 +79,28 @@ struct MetricSparkline: View {
         }
     }
 
-    private func plottedPoints(in size: CGSize) -> [CGPoint] {
+    func plottedPoints(in size: CGSize) -> [CGPoint] {
+        guard !samples.isEmpty else { return [] }
         let lowerBound = minimum ?? samples.min() ?? 0
         let upperBound = maximum ?? samples.max() ?? (lowerBound + 1)
         let span = max(upperBound - lowerBound, 1)
-        return samples.enumerated().map { index, sample in
-            let x = samples.count <= 1
-                ? size.width / 2
-                : size.width * CGFloat(index) / CGFloat(samples.count - 1)
+
+        func yPosition(for sample: Double) -> CGFloat {
             let normalized = min(max((sample - lowerBound) / span, 0), 1)
-            return CGPoint(x: x, y: size.height * (1 - CGFloat(normalized)))
+            return size.height * (1 - CGFloat(normalized))
+        }
+
+        if samples.count == 1 {
+            let y = yPosition(for: samples[0])
+            return [
+                CGPoint(x: 0, y: y),
+                CGPoint(x: size.width, y: y),
+            ]
+        }
+
+        return samples.enumerated().map { index, sample in
+            let x = size.width * CGFloat(index) / CGFloat(samples.count - 1)
+            return CGPoint(x: x, y: yPosition(for: sample))
         }
     }
 }

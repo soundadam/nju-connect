@@ -50,6 +50,7 @@ struct TrafficRates {
 
 @MainActor
 final class DesignModel: ObservableObject {
+    static let unexpectedDisconnectDetail = "Session disconnected unexpectedly."
     private static let maximumTrafficRateSamples = 30
     private let gatewayOverride: String?
     private let controller: NJUConnectControlling?
@@ -63,6 +64,8 @@ final class DesignModel: ObservableObject {
     private var runtimeUploadBytes: UInt64 = 0
     private var runtimeDownloadBytes: UInt64 = 0
     private var runtimeActiveConnections = 0
+    private var didDisconnectUnexpectedly = false
+    private var didSessionExpire = false
 
     @Published var scenario: DesignScenario {
         didSet {
@@ -71,11 +74,18 @@ final class DesignModel: ObservableObject {
             }
             if scenario == .setup || scenario == .stopped {
                 isServiceEnabled = false
-            } else if oldValue == .setup || oldValue == .stopped {
+            } else if (oldValue == .setup || oldValue == .stopped),
+                      scenario != .credentialRejected,
+                      scenario != .transportFailed
+            {
                 isServiceEnabled = true
             }
             if scenario != .credentialRejected {
                 isReconfiguringCredentials = false
+                didSessionExpire = false
+            }
+            if scenario != .transportFailed {
+                didDisconnectUnexpectedly = false
             }
         }
     }
@@ -100,10 +110,16 @@ final class DesignModel: ObservableObject {
         self.gatewayOverride = gatewayServer
         self.backend = backend
         self.controller = controller
-        self.isServiceEnabled = scenario != .stopped && scenario != .setup
+        self.isServiceEnabled = scenario != .stopped
+            && scenario != .setup
+            && scenario != .credentialRejected
+            && scenario != .transportFailed
         if let controller {
             self.scenario = .stopped
             self.isServiceEnabled = false
+            controller.onUnexpectedDisconnect = { [weak self] error in
+                self?.handleUnexpectedDisconnect(error)
+            }
             controller.loadBackendCatalog { [weak self] catalog in
                 self?.backendCatalog = catalog
             }
@@ -151,7 +167,8 @@ final class DesignModel: ObservableObject {
         case .connected: return "\(backend.title) · Connected"
         case .reconnecting: return "\(backend.title) · Reconnecting…"
         case .credentialRejected: return "Authentication failed"
-        case .transportFailed: return "VPN transport failed"
+        case .transportFailed:
+            return didDisconnectUnexpectedly ? "Session disconnected" : "VPN transport failed"
         }
     }
 
@@ -171,8 +188,22 @@ final class DesignModel: ObservableObject {
         case .reconnecting:
             return "Restoring the VPN session. Sign-in will restart if recovery takes over two minutes."
         case .transportFailed:
-            return "The proxy or VPN transport failed. Fix the issue and retry."
+            return didDisconnectUnexpectedly
+                ? ""
+                : "The proxy or VPN transport failed. Fix the issue and retry."
         }
+    }
+
+    var panelLayoutToken: PanelLayoutToken {
+        PanelLayoutToken(
+            scenario: scenario,
+            phase: phase,
+            isReconfiguringCredentials: isReconfiguringCredentials,
+            showsCredentialSetup: showsCredentialSetup,
+            actionMessage: actionMessage,
+            serviceControlNotice: serviceControlNotice,
+            canSubmitAuthenticationCode: canSubmitAuthenticationCode
+        )
     }
 
     var showsCredentialSetup: Bool {
@@ -250,10 +281,21 @@ final class DesignModel: ObservableObject {
     var retryDetail: String {
         switch scenario {
         case .credentialRejected:
-            return "Gateway rejected the account or password."
+            return didSessionExpire
+                ? "Saved session expired. Sign in again."
+                : "Gateway rejected the account or password."
         default:
-            return "Reconnect after fixing the issue."
+            return didDisconnectUnexpectedly
+                ? Self.unexpectedDisconnectDetail
+                : "Reconnect after fixing the issue."
         }
+    }
+
+    /// Replaces the preview or test traffic rate series directly (for example
+    /// to render 0-sample, 1-sample, or full 30-sample sparkline states).
+    func setPreviewTrafficRateSamples(download: [Double], upload: [Double]) {
+        downloadRateSamples = Array(download.suffix(Self.maximumTrafficRateSamples))
+        uploadRateSamples = Array(upload.suffix(Self.maximumTrafficRateSamples))
     }
 
     var retriesByReconfiguringCredentials: Bool {
@@ -266,8 +308,12 @@ final class DesignModel: ObservableObject {
     func activateBackend(_ selection: NJUConnectBackend) {
         guard canControlService, !isPerformingAction else { return }
         if selection == backend, isServiceEnabled { return }
-        let shouldRestart = selection != backend && isServiceEnabled
+        let backendChanged = selection != backend
+        let shouldRestart = backendChanged && isServiceEnabled
         backend = selection
+        if backendChanged {
+            clearRuntimeTraffic()
+        }
         guard shouldRestart, let controller else {
             setServiceEnabled(true)
             return
@@ -309,6 +355,7 @@ final class DesignModel: ObservableObject {
         }
         isPerformingAction = true
         if enabled {
+            clearRuntimeTraffic()
             scenario = .connecting
             actionMessage = "Starting service…"
             startConnection(using: controller)
@@ -351,6 +398,7 @@ final class DesignModel: ObservableObject {
         }
         isPerformingAction = true
         isReconfiguringCredentials = false
+        clearRuntimeTraffic()
         scenario = .connecting
         actionMessage = "Saving credentials…"
         controller.saveConfiguration(
@@ -408,6 +456,7 @@ final class DesignModel: ObservableObject {
     }
 
     func retry() {
+        clearRuntimeTraffic()
         scenario = .connecting
         isServiceEnabled = true
         actionMessage = "Reconnecting…"
@@ -444,7 +493,10 @@ final class DesignModel: ObservableObject {
         isTrafficMonitoringActive = active
         lastTrafficSample = nil
         runtimeRates = TrafficRates(uploadBytesPerSecond: 0, downloadBytesPerSecond: 0)
-        clearTrafficRateSamples()
+        let shouldPreserveSamples = isServiceEnabled && (phase == .connected || phase == .reconnecting)
+        if !shouldPreserveSamples {
+            clearTrafficRateSamples()
+        }
         if active {
             pollingTask?.cancel()
             pollingTask = nil
@@ -496,13 +548,45 @@ final class DesignModel: ObservableObject {
                     self.refreshRuntimeStatus()
                 case .failure(let error):
                     self.isServiceEnabled = false
-                    self.scenario = Self.isCredentialFailure(error.localizedDescription)
-                        ? .credentialRejected
-                        : .transportFailed
-                    self.actionMessage = error.localizedDescription
+                    let message = error.localizedDescription
+                    if Self.isCredentialFailure(message) {
+                        let sessionExpired = Self.isSessionExpiryFailure(message)
+                        self.scenario = .credentialRejected
+                        self.didSessionExpire = sessionExpired
+                    } else {
+                        self.scenario = .transportFailed
+                    }
+                    self.actionMessage = message
                 }
             }
         )
+    }
+
+    func handleUnexpectedDisconnect(_ error: NJUConnectBackendError?) {
+        guard !isPerformingAction, !pendingBackendStart else { return }
+        clearRuntimeTraffic()
+        isServiceEnabled = false
+        let message = error?.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let message, !message.isEmpty, Self.isCredentialFailure(message) {
+            let sessionExpired = Self.isSessionExpiryFailure(message)
+            scenario = .credentialRejected
+            didSessionExpire = sessionExpired
+            actionMessage = message
+            return
+        }
+        if scenario == .credentialRejected {
+            if let message, !message.isEmpty, actionMessage == nil {
+                actionMessage = message
+            }
+            return
+        }
+        scenario = .transportFailed
+        didDisconnectUnexpectedly = true
+        if let message, !message.isEmpty, message != Self.unexpectedDisconnectDetail {
+            actionMessage = message
+        } else {
+            actionMessage = nil
+        }
     }
 
     private func apply(_ snapshot: NJUConnectRuntimeSnapshot) {
@@ -513,6 +597,8 @@ final class DesignModel: ObservableObject {
                 // Adopt a runtime that was already running (for example one
                 // started from the CLI) instead of reporting a mismatch.
                 backend = runningBackend
+                lastTrafficSample = nil
+                clearTrafficRateSamples()
             }
             isServiceEnabled = true
             switch snapshot.state {
@@ -526,9 +612,28 @@ final class DesignModel: ObservableObject {
             updateTraffic(snapshot.traffic)
             return
         }
-        guard !isPerformingAction else { return }
+        guard !isPerformingAction, !pendingBackendStart else { return }
+        if !snapshot.configured {
+            isServiceEnabled = false
+            if scenario != .setup {
+                scenario = .setup
+            }
+            clearRuntimeTraffic()
+            return
+        }
+        if isServiceEnabled, phase == .connected || phase == .reconnecting {
+            handleUnexpectedDisconnect(nil)
+            return
+        }
+        if phase == .degraded {
+            isServiceEnabled = false
+            clearRuntimeTraffic()
+            return
+        }
         isServiceEnabled = false
-        scenario = snapshot.configured ? .stopped : .setup
+        if scenario != .stopped {
+            scenario = .stopped
+        }
         clearRuntimeTraffic()
     }
 
@@ -586,11 +691,22 @@ final class DesignModel: ObservableObject {
         downloadRateSamples.removeAll(keepingCapacity: true)
     }
 
-    /// Whether a failed connect was about the saved username or password.
-    /// The CLI marks a rejected sign-in with the stable `credential_rejected:`
-    /// token and a missing password with `no saved VPN password`.
+    /// Whether an authentication or session-expiry failure requires signing in
+    /// again, resetting credentials, or forgetting the saved aTrust session.
+    nonisolated static func isSessionExpiryFailure(_ message: String) -> Bool {
+        message.localizedCaseInsensitiveContains("session expired")
+            || message.localizedCaseInsensitiveContains("session has expired")
+            || message.localizedCaseInsensitiveContains("ErrSessionExpired")
+            || message.localizedCaseInsensitiveContains("re-authenticate")
+            || message.localizedCaseInsensitiveContains("reauthenticate")
+            || message.localizedCaseInsensitiveContains("authentication expired")
+    }
+
+    /// Whether a failed connect or dropped runtime was caused by rejected
+    /// credentials, a missing password, or an expired session.
     nonisolated static func isCredentialFailure(_ message: String) -> Bool {
         message.contains("credential_rejected:")
             || message.contains("no saved VPN password")
+            || isSessionExpiryFailure(message)
     }
 }
