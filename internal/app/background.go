@@ -17,14 +17,13 @@ import (
 	"github.com/soundadam/nju-connect/internal/config"
 	"github.com/soundadam/nju-connect/internal/core"
 	"github.com/soundadam/nju-connect/internal/credential"
+	"github.com/soundadam/nju-connect/internal/owneronly"
 	"github.com/soundadam/nju-connect/internal/runtime"
 	"github.com/soundadam/nju-connect/internal/runtimecontrol"
 	"github.com/soundadam/nju-connect/internal/sessiontoken"
 )
 
 const (
-	backgroundHandoffFD      = 3
-	backgroundReadyFD        = 4
 	maximumBackgroundHandoff = 16 << 10
 	backgroundStartupTimeout = 45 * time.Second
 )
@@ -55,11 +54,6 @@ func StartBackground(sessionConfig nativeapp.SessionConfig, logPath string) (int
 		return 0, err
 	}
 	defer logFile.Close()
-	devNull, err := os.Open(os.DevNull)
-	if err != nil {
-		return 0, errors.New("open background standard input")
-	}
-	defer devNull.Close()
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		return 0, errors.New("create private background handoff")
@@ -74,13 +68,11 @@ func StartBackground(sessionConfig nativeapp.SessionConfig, logPath string) (int
 	defer readyWriter.Close()
 
 	command := exec.Command(executable, BackgroundRuntimeCommand)
-	command.Stdin = devNull
-	command.Stdout = logFile
-	command.Stderr = logFile
-	command.ExtraFiles = []*os.File{reader, readyWriter}
-	if err := configureBackgroundProcess(command); err != nil {
+	cleanup, err := configureBackgroundCommand(command, logFile, reader, readyWriter)
+	if err != nil {
 		return 0, err
 	}
+	defer cleanup()
 	if err := command.Start(); err != nil {
 		return 0, errors.New("start background native runtime")
 	}
@@ -102,16 +94,10 @@ func StartBackground(sessionConfig nativeapp.SessionConfig, logPath string) (int
 		_ = command.Wait()
 		return 0, errors.New("transfer private background handoff")
 	}
-	if err := readyReader.SetReadDeadline(time.Now().Add(backgroundStartupTimeout)); err != nil {
+	if err := readBackgroundReadiness(readyReader, backgroundStartupTimeout); err != nil {
 		_ = command.Process.Kill()
 		_ = command.Wait()
-		return 0, errors.New("prepare background readiness check")
-	}
-	var ready [1]byte
-	if _, err := io.ReadFull(readyReader, ready[:]); err != nil || ready[0] != 1 {
-		_ = command.Process.Kill()
-		_ = command.Wait()
-		return 0, errors.New("background native runtime did not initialize")
+		return 0, err
 	}
 	pid := command.Process.Pid
 	if err := command.Process.Release(); err != nil {
@@ -121,25 +107,43 @@ func StartBackground(sessionConfig nativeapp.SessionConfig, logPath string) (int
 	return pid, nil
 }
 
-// BackgroundFiles opens the handoff and readiness descriptors a detached
-// runtime inherits. Run by hand, fds 3 and 4 may belong to the Go runtime
-// itself, so they are adopted only when both are inherited pipes.
-func BackgroundFiles() (handoff, ready *os.File, err error) {
-	if !inheritedPipe(backgroundHandoffFD) || !inheritedPipe(backgroundReadyFD) {
-		return nil, nil, errors.New("background runtime: private handoff is unavailable")
-	}
-	handoff = os.NewFile(backgroundHandoffFD, "nju-connect-background-handoff")
-	ready = os.NewFile(backgroundReadyFD, "nju-connect-background-ready")
-	if handoff == nil || ready == nil {
-		if handoff != nil {
-			_ = handoff.Close()
+func readBackgroundReadiness(readyReader *os.File, timeout time.Duration) error {
+	if err := readyReader.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		if errors.Is(err, os.ErrNoDeadline) {
+			return readBackgroundReadinessWithTimer(readyReader, timeout)
 		}
-		if ready != nil {
-			_ = ready.Close()
-		}
-		return nil, nil, errors.New("background runtime: private handoff is unavailable")
+		return errors.New("prepare background readiness check")
 	}
-	return handoff, ready, nil
+	var ready [1]byte
+	if _, err := io.ReadFull(readyReader, ready[:]); err != nil || ready[0] != 1 {
+		return errors.New("background native runtime did not initialize")
+	}
+	return nil
+}
+
+func readBackgroundReadinessWithTimer(readyReader io.ReadCloser, timeout time.Duration) error {
+	type readResult struct {
+		value byte
+		err   error
+	}
+	done := make(chan readResult, 1)
+	go func() {
+		var ready [1]byte
+		_, err := io.ReadFull(readyReader, ready[:])
+		done <- readResult{value: ready[0], err: err}
+	}()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case got := <-done:
+		if got.err != nil || got.value != 1 {
+			return errors.New("background native runtime did not initialize")
+		}
+		return nil
+	case <-timer.C:
+		_ = readyReader.Close()
+		return errors.New("background native runtime did not initialize")
+	}
 }
 
 // RunBackground is the detached runtime. It reads the session from handoff,
@@ -251,7 +255,7 @@ func openPrivateBackgroundLog(path string) (*os.File, error) {
 	}
 	var expected os.FileInfo
 	if info, err := os.Lstat(path); err == nil {
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+		if !info.Mode().IsRegular() || !owneronly.Owned(path, info) || owneronly.Restricted(path, info, 0o600) != nil {
 			return nil, errors.New("background log must be an owner-only regular file")
 		}
 		expected = info
@@ -266,9 +270,20 @@ func openPrivateBackgroundLog(path string) (*os.File, error) {
 	if err != nil {
 		return nil, errors.New("open background log")
 	}
+	if expected == nil {
+		if err := owneronly.Restrict(file, 0o600); err != nil {
+			_ = file.Close()
+			_ = os.Remove(path)
+			return nil, errors.New("protect background log")
+		}
+	}
 	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 || (expected != nil && !os.SameFile(expected, info)) {
+	if err != nil || !info.Mode().IsRegular() || !owneronly.Owned(path, info) ||
+		owneronly.Restricted(path, info, 0o600) != nil || (expected != nil && !os.SameFile(expected, info)) {
 		_ = file.Close()
+		if expected == nil {
+			_ = os.Remove(path)
+		}
 		return nil, errors.New("validate background log")
 	}
 	return file, nil

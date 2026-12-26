@@ -47,8 +47,12 @@ func New(input io.Reader, output io.Writer) *Interaction {
 
 func (tui *Interaction) form(fields ...huh.Field) *huh.Form {
 	// WithProgramOptions replaces the program options, so it goes before
-	// WithInput and WithOutput, which add to them.
+	// WithInput and WithOutput, which add to them. Accessible mode is
+	// explicitly disabled because ForCommand already routes TERM=dumb and
+	// NJU_CONNECT_ACCESSIBLE=1 to app.LineInteraction, while huh.NewForm
+	// otherwise auto-enables huh's accessible mode when TERM=dumb.
 	return huh.NewForm(huh.NewGroup(fields...)).
+		WithAccessible(false).
 		WithProgramOptions(tea.WithFilter(fitWindow)).
 		WithInput(tui.input).
 		WithOutput(tui.output).

@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package app
 
@@ -10,7 +10,6 @@ import (
 
 	"github.com/soundadam/nju-connect/internal/backend"
 	"github.com/soundadam/nju-connect/internal/config"
-	"github.com/soundadam/nju-connect/internal/runtime"
 	"github.com/soundadam/nju-connect/internal/runtimecontrol"
 )
 
@@ -119,18 +118,4 @@ func TestSetupRefusesLiveRuntime(t *testing.T) {
 	if err == nil || err.Error() != "setup profile: another native runtime is already active" {
 		t.Fatalf("err = %v", err)
 	}
-}
-
-func (env *testEnv) serveRuntime() *runtimecontrol.Server {
-	env.t.Helper()
-	server, err := runtimecontrol.Serve(runtimecontrol.Path(env.paths.Root), func() runtimecontrol.Snapshot {
-		return runtimecontrol.Snapshot{
-			SchemaVersion: runtimecontrol.SchemaVersion, Running: true, State: "connected",
-			Profile: runtime.ProfileCommunityUTLSCompat, AccessEvidence: "available",
-		}
-	})
-	if err != nil {
-		env.t.Fatal(err)
-	}
-	return server
 }

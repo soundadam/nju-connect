@@ -81,6 +81,11 @@ func TestSelect(t *testing.T) {
 	}
 }
 
+func TestSelectWithDumbTerm(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	TestSelect(t)
+}
+
 func TestInputKeepsTheDefaultAndTrims(t *testing.T) {
 	value, err := run(t, func(tui *Interaction) (string, error) {
 		return tui.Input(context.Background(), "Gateway", "vpn.nju.edu.cn", nil)
@@ -172,6 +177,11 @@ func TestFitWindowKeepsFormsOffTheRightEdge(t *testing.T) {
 // wrap there, or draw the border as two cells, stack redraws instead of
 // replacing them.
 func TestFormLinesStayNarrowerThanTheTerminal(t *testing.T) {
+	// ForCommand routes TERM=dumb to line prompts; huh.NewForm pins a fixed
+	// 80-column width whenever TERM=dumb is inherited from a non-TTY test runner.
+	if os.Getenv("TERM") == "dumb" {
+		t.Setenv("TERM", "xterm-256color")
+	}
 	for _, width := range []int{0, 30, 79, 80, 81, 200} {
 		tui := New(strings.NewReader(""), io.Discard)
 		form := tui.form(huh.NewInput().Title("Verification code").

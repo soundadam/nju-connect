@@ -13,8 +13,10 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -248,7 +250,7 @@ func runHelper(ctx context.Context, options helperRunOptions) (Result, error) {
 	measurementCtx, cancel := context.WithTimeout(ctx, options.Timeout)
 	defer cancel()
 	command := exec.CommandContext(measurementCtx, options.Path, args...)
-	command.Env = []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin"}
+	command.Env = helperCommandEnv()
 	command.Stdin = strings.NewReader(pinnedServerJSON)
 	var stdout bytes.Buffer
 	stderr, err := command.StderrPipe()
@@ -285,6 +287,31 @@ func runHelper(ctx context.Context, options helperRunOptions) (Result, error) {
 		return Result{}, err
 	}
 	return result, nil
+}
+
+func helperCommandEnv() []string {
+	return helperCommandEnvForOS(runtime.GOOS, os.Getenv)
+}
+
+func helperCommandEnvForOS(goos string, getenv func(string) string) []string {
+	if goos != "windows" {
+		return []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin"}
+	}
+	systemRoot := getenv("SystemRoot")
+	if systemRoot == "" {
+		systemRoot = `C:\Windows`
+	}
+	env := []string{
+		"SystemRoot=" + systemRoot,
+		"WINDIR=" + systemRoot,
+		`PATH=` + systemRoot + `\System32`,
+	}
+	for _, key := range []string{"SystemDrive", "TEMP", "TMP"} {
+		if val := getenv(key); val != "" {
+			env = append(env, key+"="+val)
+		}
+	}
+	return env
 }
 
 func cancelledResult(options helperRunOptions) Result {
