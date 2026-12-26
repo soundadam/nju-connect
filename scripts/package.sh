@@ -3,7 +3,8 @@
 # （https://github.com/soundadam/appkit#发布产物）。
 #   macOS: nju-connect-<ver>-macos-universal.zip，ad-hoc 签名的 nju-connect.app，
 #          命令行与 aTrust 登录窗口在 Contents/Helpers/
-#   Linux: nju-connect-<ver>-linux-<arch>.tar.gz 与 nju-connect-<ver>-windows-<arch>.zip，
+#   Linux: nju-connect-<ver>-linux-<arch>.tar.gz、nju-connect_<ver>_<debarch>.deb
+#          与 nju-connect-<ver>-windows-<arch>.zip（含命令行与桌面控制面板），
 #          交叉编译，CGO_ENABLED=0
 # 用法：scripts/package.sh <version>（不带 v；release workflow 传 tag 去掉 v 之后的部分）
 set -euo pipefail
@@ -13,19 +14,25 @@ version=${1:?usage: scripts/package.sh <version>}
 semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 [[ $version =~ $semver ]] || { echo "not a version: $version" >&2; exit 64; }
 
-extras=(README.md LICENSE THIRD_PARTY_NOTICES)
+extras=(README.md)
+[[ -f README.en.md ]] && extras+=(README.en.md)
+extras+=(LICENSE THIRD_PARTY_NOTICES)
 
 rm -rf dist
 mkdir -p dist
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-# 链进 GOOS/GOARCH 这份可执行文件的每个模块的许可证文本，与 LibreSpeed 的一起放进 $1
+# 链进 GOOS/GOARCH 可执行文件的每个模块的许可证文本，与 LibreSpeed 的一起放进 $1
 collect_licenses() {
     local into=$1 goos=$2 goarch=$3 module dir license
+    local pkgs=(./cmd/nju-connect)
+    if [[ $goos != darwin && -d ./cmd/nju-connect-desktop ]]; then
+        pkgs+=(./cmd/nju-connect-desktop)
+    fi
     mkdir -p "$into"
     cp packaging/licenses/librespeed-cli-LGPL-3.0.txt "$into/"
-    GOOS=$goos GOARCH=$goarch go list -deps -f '{{with .Module}}{{.Path}}|{{.Dir}}{{end}}' ./cmd/nju-connect |
+    GOOS=$goos GOARCH=$goarch go list -deps -f '{{with .Module}}{{.Path}}|{{.Dir}}{{end}}' "${pkgs[@]}" |
         awk 'NF' | LC_ALL=C sort -u |
         while IFS='|' read -r module dir; do
             [[ $module != github.com/soundadam/nju-connect && -d $dir ]] || continue
@@ -41,6 +48,12 @@ collect_licenses() {
 
 go_build() { # <goos> <goarch> <cgo> <output>
     CGO_ENABLED=$3 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$4" ./cmd/nju-connect
+}
+
+go_build_desktop() { # <goos> <goarch> <output>
+    local ldflags="-s -w -X main.version=$version"
+    [[ $1 == windows ]] && ldflags="-s -w -H=windowsgui -X main.version=$version"
+    CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "$ldflags" -o "$3" ./cmd/nju-connect-desktop
 }
 
 # CFBundleVersion 要随发布单调增大，预发布也算：MAJOR MINOR(3 位) PATCH(3 位) 渠道(alpha 1 / beta 2 / rc 3 / 正式 9) 序号(3 位)，
@@ -98,17 +111,25 @@ Darwin)
 Linux)
     for platform in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
         goos=${platform%/*} goarch=${platform#*/}
-        arch=$([[ $goarch == amd64 ]] && echo x86_64 || echo aarch64)
+        arch=$([[ $goos == windows || $goos == linux ]] && { [[ $goarch == amd64 ]] && echo x86_64 || echo aarch64; })
         name="nju-connect-$version-$goos-$arch"
-        exe=nju-connect$([[ $goos == windows ]] && echo .exe || true)
+        suffix=$([[ $goos == windows ]] && echo .exe || true)
         mkdir -p "$stage/$name"
-        go_build "$goos" "$goarch" 0 "$stage/$name/$exe"
+        go_build "$goos" "$goarch" 0 "$stage/$name/nju-connect$suffix"
+        if [[ -d ./cmd/nju-connect-desktop ]]; then
+            go_build_desktop "$goos" "$goarch" "$stage/$name/nju-connect-desktop$suffix"
+        fi
         cp "${extras[@]}" "$stage/$name/"
         collect_licenses "$stage/$name/third_party_licenses" "$goos" "$goarch"
         if [[ $goos == windows ]]; then
             (cd "$stage" && zip -qrX "$OLDPWD/dist/$name.zip" "$name")
         else
+            cp packaging/linux/nju-connect.desktop \
+                packaging/linux/nju-connect.svg \
+                packaging/linux/nju-connect.service \
+                "$stage/$name/"
             tar -C "$stage" -czf "dist/$name.tar.gz" "$name"
+            bash scripts/build-deb.sh "$version" "$goarch" "$stage/$name" "dist/nju-connect_${version}_${goarch}.deb"
         fi
     done
     host="$stage/nju-connect-$version-linux-$(uname -m)/nju-connect"

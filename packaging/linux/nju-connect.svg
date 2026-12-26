@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="icon-title">
+  <title id="icon-title">nju-connect</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#221f33"/>
+      <stop offset="0.55" stop-color="#191826"/>
+      <stop offset="1" stop-color="#12121b"/>
+    </linearGradient>
+    <linearGradient id="shield-stroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d8d4ee"/>
+    </linearGradient>
+    <linearGradient id="shield-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6d28d9" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#4c1d95" stop-opacity="0.16"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded app tile -->
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)"/>
+  <rect x="6.75" y="6.75" width="114.5" height="114.5" rx="25.25" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <!-- Shield & campus arch motif matching site/img/menubar.svg -->
+  <path d="M 64 21 L 100 34 L 95 71.5 C 92.6 86.4 77.6 96.8 64 101.4 C 50.4 96.8 35.4 86.4 33 71.5 L 28 34 Z"
+    fill="url(#shield-fill)" stroke="url(#shield-stroke)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Flanking pillars and central campus arch -->
+  <g fill="none" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="43" y1="75.5" x2="43" y2="54"/>
+    <line x1="85" y1="75.5" x2="85" y2="54"/>
+    <path d="M 52.5 76 L 52.5 59 C 52.5 52.2 57.5 47.5 64 47.5 C 70.5 47.5 75.5 52.2 75.5 59 L 75.5 76"/>
+  </g>
+
+  <!-- Connected loopback badge -->
+  <circle cx="94" cy="92" r="13.5" fill="#161521"/>
+  <circle cx="94" cy="92" r="9.5" fill="#28c840"/>
+</svg>

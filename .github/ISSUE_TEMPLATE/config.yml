@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ecosystem & Routing Cookbook / 浏览器、代理与科研工具接入指南
+    url: https://github.com/soundadam/nju-connect/blob/main/docs/ecosystem.md
+    about: Copy-pasteable configs for Auto-PAC, SwitchyOmega, sing-box, Mihomo, SSH, VS Code, Zotero, WSL2, and Docker/NAS.
+  - name: Project Page / 项目主页
+    url: https://soundadam.com/projects/nju-connect/
+    about: Overview, architecture summary, and release links on soundadam.com.

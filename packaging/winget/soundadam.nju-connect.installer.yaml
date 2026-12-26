@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: soundadam.nju-connect
+PackageVersion: "@VERSION@"
+InstallerType: zip
+NestedInstallerType: portable
+Commands:
+  - nju-connect
+  - nju-connect-desktop
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/soundadam/nju-connect/releases/download/v@VERSION@/nju-connect-@VERSION@-windows-x86_64.zip
+    InstallerSha256: "@WINDOWS_X86_64_SHA256_UPPER@"
+    NestedInstallerFiles:
+      - RelativeFilePath: nju-connect-@VERSION@-windows-x86_64\nju-connect.exe
+        PortableCommandAlias: nju-connect
+      - RelativeFilePath: nju-connect-@VERSION@-windows-x86_64\nju-connect-desktop.exe
+        PortableCommandAlias: nju-connect-desktop
+  - Architecture: arm64
+    InstallerUrl: https://github.com/soundadam/nju-connect/releases/download/v@VERSION@/nju-connect-@VERSION@-windows-aarch64.zip
+    InstallerSha256: "@WINDOWS_AARCH64_SHA256_UPPER@"
+    NestedInstallerFiles:
+      - RelativeFilePath: nju-connect-@VERSION@-windows-aarch64\nju-connect.exe
+        PortableCommandAlias: nju-connect
+      - RelativeFilePath: nju-connect-@VERSION@-windows-aarch64\nju-connect-desktop.exe
+        PortableCommandAlias: nju-connect-desktop
+ManifestType: installer
+ManifestVersion: 1.6.0

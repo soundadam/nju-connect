@@ -1,0 +1,65 @@
+# Docker Compose stack for running nju-connect on Linux servers, Homelabs,
+# and NAS platforms (Synology Container Manager / TrueNAS SCALE / Unraid).
+#
+# First-time setup (creates 0600 config.toml & credential inside the 0700 volume):
+#   docker compose run --rm nju-connect setup
+#
+# Start background campus gateway:
+#   docker compose up -d
+#
+# Note on owner-only permissions:
+#   nju-connect validates that NJU_CONNECT_CONFIG_DIR is owned by the container's
+#   effective UID (default 10001) with mode 0700, and files inside are mode 0600.
+#   - Named Docker volumes (default below) inherit 10001:10001 and 0700 automatically.
+#   - If you replace the named volume with a host bind mount (e.g. /volume1/docker/nju-connect
+#     on Synology or /mnt/tank/apps/nju-connect on TrueNAS), prepare it once on the host:
+#       mkdir -p ./nju-connect-data && chown 10001:10001 ./nju-connect-data && chmod 700 ./nju-connect-data
+#
+# Note on loopback binding:
+#   nju-connect intentionally binds SOCKS5 only to numeric loopback (127.0.0.1:1081).
+#   The co-located socks-gateway container shares nju-connect's network namespace
+#   and forwards container TCP 1080 -> 127.0.0.1:1081. By default it publishes only
+#   to 127.0.0.1:1081 on the Docker host; set NJU_GATEWAY_BIND to a Tailscale IP
+#   (e.g. 100.x.y.z:1081) or trusted private LAN IP (e.g. 192.168.1.10:1081) when
+#   sharing across your homelab, never a public WAN IP without SOCKS5 auth.
+
+services:
+  nju-connect:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/soundadam/nju-connect:latest
+    container_name: nju-connect
+    restart: unless-stopped
+    stdin_open: false
+    tty: false
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      NJU_CONNECT_CONFIG_DIR: /var/lib/nju-connect
+    volumes:
+      - nju-connect-state:/var/lib/nju-connect
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  socks-gateway:
+    image: alpine/socat:1.8.0.1
+    container_name: nju-connect-gateway
+    restart: unless-stopped
+    depends_on:
+      nju-connect:
+        condition: service_healthy
+    network_mode: "service:nju-connect"
+    command:
+      - TCP-LISTEN:1080,bind=0.0.0.0,fork,reuseaddr
+      - TCP:127.0.0.1:1081
+    ports:
+      - "${NJU_GATEWAY_BIND:-127.0.0.1:1081}:1080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  nju-connect-state:

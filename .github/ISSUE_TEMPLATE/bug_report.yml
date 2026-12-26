@@ -1,0 +1,77 @@
+name: Bug Report / 问题反馈
+description: Report a connection, desktop/menu-bar UI, or packaging bug (do NOT include passwords or tokens).
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Security reminder / 安全提醒**: Do **not** paste your VPN password, SMS code, `atrust-client-data`, cookies, or unredacted `NJU_CONNECT_DEBUG=1` logs. `nju-connect status` and `nju-connect doctor` are already redacted and safe to share.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System & Architecture / 操作系统与架构
+      options:
+        - macOS (Apple Silicon / arm64)
+        - macOS (Intel / x86_64)
+        - Windows 11 / 10 (x86_64)
+        - Windows 11 (ARM64)
+        - Linux — Debian / Ubuntu (amd64 / arm64)
+        - Linux — Arch / Fedora / NixOS
+        - WSL2 / Docker / NAS
+        - Other (specify below)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Installation Method / 安装方式
+      options:
+        - Homebrew (brew install --cask soundadam/tap/nju-connect)
+        - Windows Scoop / WinGet
+        - Linux .deb / AUR / Nix Flake
+        - GitHub Release (.zip / .tar.gz)
+        - Docker / Compose
+        - Built from source
+    validations:
+      required: true
+
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Gateway Backend & Surface / 网关后端与入口
+      options:
+        - EasyConnect — macOS menu-bar app
+        - EasyConnect — Windows / Linux nju-connect-desktop
+        - EasyConnect — CLI (nju-connect connect [--background])
+        - aTrust — macOS menu-bar app
+        - aTrust — Windows / Linux nju-connect-desktop
+        - aTrust — CLI (nju-connect connect)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / 版本号
+      description: Output of `nju-connect --version`
+      placeholder: "nju-connect 1.2.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened & steps to reproduce / 现象与复现步骤
+      description: Describe the exact commands or UI clicks and what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics / 脱敏诊断输出
+      description: Output of `nju-connect doctor --json` and `nju-connect status --json` (remove your student/staff ID if you prefer).
+      render: json

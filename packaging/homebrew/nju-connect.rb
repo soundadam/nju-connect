@@ -34,6 +34,7 @@ cask "nju-connect" do
       url "https://github.com/soundadam/nju-connect/releases/download/v#{version}/nju-connect-#{version}-linux-aarch64.tar.gz"
 
       binary "nju-connect-#{version}-linux-aarch64/nju-connect"
+      binary "nju-connect-#{version}-linux-aarch64/nju-connect-desktop"
     end
     on_intel do
       sha256 "@LINUX_X86_64_SHA256@"
@@ -41,6 +42,7 @@ cask "nju-connect" do
       url "https://github.com/soundadam/nju-connect/releases/download/v#{version}/nju-connect-#{version}-linux-x86_64.tar.gz"
 
       binary "nju-connect-#{version}-linux-x86_64/nju-connect"
+      binary "nju-connect-#{version}-linux-x86_64/nju-connect-desktop"
     end
 
     zap trash: "~/.config/nju-connect"

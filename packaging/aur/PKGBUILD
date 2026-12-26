@@ -1,0 +1,44 @@
+# Maintainer: soundadam <hello@soundadam.com>
+pkgname=nju-connect-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Nanjing University campus VPN client with local SOCKS5 proxy and desktop control panel"
+arch=('x86_64' 'aarch64')
+url="https://soundadam.com/projects/nju-connect/"
+license=('AGPL-3.0-or-later')
+depends=('glibc')
+optdepends=(
+  'ca-certificates: TLS verification for EasyConnect gateway'
+  'xdg-utils: open Desktop Control Panel in default browser'
+)
+provides=('nju-connect')
+conflicts=('nju-connect')
+source_x86_64=("https://github.com/soundadam/nju-connect/releases/download/v${pkgver}/nju-connect-${pkgver}-linux-x86_64.tar.gz")
+source_aarch64=("https://github.com/soundadam/nju-connect/releases/download/v${pkgver}/nju-connect-${pkgver}-linux-aarch64.tar.gz")
+sha256sums_x86_64=('@LINUX_X86_64_SHA256@')
+sha256sums_aarch64=('@LINUX_AARCH64_SHA256@')
+
+package() {
+  local _dir="${srcdir}/nju-connect-${pkgver}-linux-${CARCH}"
+
+  install -Dm755 "${_dir}/nju-connect" "${pkgdir}/usr/bin/nju-connect"
+  if [[ -f "${_dir}/nju-connect-desktop" ]]; then
+    install -Dm755 "${_dir}/nju-connect-desktop" "${pkgdir}/usr/bin/nju-connect-desktop"
+  fi
+
+  install -Dm644 "${_dir}/nju-connect.desktop" "${pkgdir}/usr/share/applications/nju-connect.desktop"
+  install -Dm644 "${_dir}/nju-connect.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/nju-connect.svg"
+  install -Dm644 "${_dir}/nju-connect.service" "${pkgdir}/usr/lib/systemd/user/nju-connect.service"
+
+  install -Dm644 "${_dir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${_dir}/THIRD_PARTY_NOTICES" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY_NOTICES"
+  if [[ -d "${_dir}/third_party_licenses" ]]; then
+    install -dm755 "${pkgdir}/usr/share/licenses/${pkgname}/third_party_licenses"
+    install -Dm644 "${_dir}/third_party_licenses/"* "${pkgdir}/usr/share/licenses/${pkgname}/third_party_licenses/"
+  fi
+
+  install -Dm644 "${_dir}/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+  if [[ -f "${_dir}/README.en.md" ]]; then
+    install -Dm644 "${_dir}/README.en.md" "${pkgdir}/usr/share/doc/${pkgname}/README.en.md"
+  fi
+}
