@@ -1,0 +1,169 @@
+/* Design tokens. app.css takes every colour, shadow, size and font from here. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-hover: rgba(0, 0, 0, 0.045);
+  --surface-press: rgba(0, 0, 0, 0.085);
+  --hairline: #e4e4e8;
+
+  /* Text */
+  --text: #1b1b1f;
+  --text-secondary: #54545c;
+  --text-tertiary: #6b6b74;
+
+  /* Accent: NJU plum, the only one */
+  --accent: #5e1a6b;
+  --accent-hover: #72287f;
+  --accent-press: #4b1356;
+  --accent-soft: rgba(94, 26, 107, 0.09);
+  --on-accent-soft: var(--accent);
+  --on-accent: #ffffff;
+
+  /* Status: ok, in progress, needs attention, idle */
+  --status-ok: #1f9d47;
+  --status-busy: #e08600;
+  --status-error: #d92d20;
+  --status-idle: #96969f;
+  --status-error-text: #b3261e;
+
+  /* Controls */
+  --control: #ffffff;
+  --control-hover: #f6f6f8;
+  --control-press: #ececef;
+  --control-border: #d0d0d7;
+  --field-border: #c6c6ce;
+  --segment-track: #ebebef;
+  --segment-thumb: #ffffff;
+  --segment-active: var(--accent);
+  --scroll-thumb: rgba(0, 0, 0, 0.24);
+  --scroll-thumb-hover: rgba(0, 0, 0, 0.42);
+
+  /* Charts */
+  --series-main: var(--accent);
+  --series-alt: #8b8b95;
+  --series-fill: rgba(94, 26, 107, 0.16);
+
+  /* Elevation */
+  --shadow-thumb: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.12);
+  --shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
+
+  /* Type */
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", -apple-system,
+    BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo,
+    "DejaVu Sans Mono", monospace;
+  --text-title: 13px;
+  --text-body: 12px;
+  --text-small: 11px;
+  --text-code: 10.5px;
+
+  /* Geometry */
+  --gutter: 14px;
+  --row-pad: 10px;
+  --gap: 8px;
+  --topbar-height: 44px;
+  --fold-height: 36px;
+  --control-height: 24px;
+  --field-height: 28px;
+  --field-label-width: 72px;
+  --radius-small: 4px;
+  --radius: 6px;
+  --duration: 0.14s;
+}
+
+/* Dark is a clean slate blue, not near-black or grey. The values appear twice: followed from the system, and chosen by hand. Keep both in step. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --surface: #2a2f3a;
+    --surface-raised: #363c49;
+    --surface-hover: rgba(255, 255, 255, 0.05);
+    --surface-press: rgba(255, 255, 255, 0.09);
+    --hairline: #3d4452;
+
+    --text: #f4f5f8;
+    --text-secondary: #c9ceda;
+    --text-tertiary: #a6adbd;
+
+    --accent: #c894d4;
+    --accent-hover: #d6abe0;
+    --accent-press: #b67fc3;
+    --accent-soft: rgba(164, 84, 196, 0.3);
+    --on-accent-soft: #e8c9f0;
+    --on-accent: #26112b;
+
+    --status-ok: #32c25f;
+    --status-busy: #ffa726;
+    --status-error: #ff5a4f;
+    --status-idle: #8a93a6;
+    --status-error-text: #ff8c84;
+
+    --control: #394050;
+    --control-hover: #434b5c;
+    --control-press: #323846;
+    --control-border: #4e576a;
+    --field-border: #6f7b94;
+    --segment-track: #353b48;
+    --segment-thumb: #525c70;
+    --segment-active: #ffffff;
+    --scroll-thumb: rgba(255, 255, 255, 0.24);
+    --scroll-thumb-hover: rgba(255, 255, 255, 0.42);
+
+    --series-main: var(--accent);
+    --series-alt: #99a2b5;
+    --series-fill: rgba(164, 84, 196, 0.32);
+
+    --shadow-thumb: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-menu: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #2a2f3a;
+  --surface-raised: #363c49;
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --surface-press: rgba(255, 255, 255, 0.09);
+  --hairline: #3d4452;
+
+  --text: #f4f5f8;
+  --text-secondary: #c9ceda;
+  --text-tertiary: #a6adbd;
+
+  --accent: #c894d4;
+  --accent-hover: #d6abe0;
+  --accent-press: #b67fc3;
+  --accent-soft: rgba(164, 84, 196, 0.3);
+  --on-accent-soft: #e8c9f0;
+  --on-accent: #26112b;
+
+  --status-ok: #32c25f;
+  --status-busy: #ffa726;
+  --status-error: #ff5a4f;
+  --status-idle: #8a93a6;
+  --status-error-text: #ff8c84;
+
+  --control: #394050;
+  --control-hover: #434b5c;
+  --control-press: #323846;
+  --control-border: #4e576a;
+  --field-border: #6f7b94;
+  --segment-track: #353b48;
+  --segment-thumb: #525c70;
+  --segment-active: #ffffff;
+  --scroll-thumb: rgba(255, 255, 255, 0.24);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.42);
+
+  --series-main: var(--accent);
+  --series-alt: #99a2b5;
+  --series-fill: rgba(164, 84, 196, 0.32);
+
+  --shadow-thumb: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-menu: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.5);
+}

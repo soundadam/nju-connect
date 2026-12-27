@@ -222,7 +222,7 @@ func NewCLIController(opts CLIControllerOptions) *CLIController {
 		Phase:              PhaseStopped,
 		IconState:          IconInactive,
 		ServiceEnabled:     false,
-		Backend:            BackendEasyConnect,
+		Backend:            catalog.DefaultBackend(),
 		GatewayServer:      "vpn.nju.edu.cn",
 		PasswordState:      "missing",
 		ATrustSessionState: "missing",
@@ -450,6 +450,9 @@ func (c *CLIController) refreshMetadata(ctx context.Context) {
 		if cat, err := DecodeBackendCatalog(out); err == nil {
 			c.mu.Lock()
 			c.state.Catalog = cat
+			if !c.state.ServiceEnabled && !cat.Has(c.state.Backend) {
+				c.state.Backend = cat.DefaultBackend()
+			}
 			if c.state.SOCKSListen == "" || c.state.SOCKSListen == DefaultSOCKSListen {
 				if _, _, norm := NormalizeSOCKSListen(cat.SOCKSListen); norm != "" {
 					c.state.SOCKSListen = norm

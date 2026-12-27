@@ -3,348 +3,203 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
   <meta name="nju-csrf" content="{{CSRF_TOKEN}}">
   <title>nju-connect</title>
   <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
-  <main class="shell" id="app-shell">
-    <section class="panel" aria-label="nju-connect control panel">
-      <!-- Top Header -->
-      <header class="panel-header">
-        <div class="brand-row">
-          <div class="shield-badge" id="shield-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" class="shield-svg">
-              <path class="shield-outline" d="M12 2.4 L20.2 5.4 L19.1 13.8 C18.5 17.8 15.1 20.5 12 21.6 C8.9 20.5 5.5 17.8 4.9 13.8 L3.8 5.4 Z"/>
-              <path class="shield-arch" d="M7.6 15.6 V10.2 M16.4 15.6 V10.2 M6.9 10.2 H17.1 M9.7 15.7 V12.2 C9.7 10.9 10.7 10.0 12 10.0 C13.3 10.0 14.3 10.9 14.3 12.2 V15.7"/>
-            </svg>
-            <span class="status-dot" id="status-dot"></span>
-          </div>
-          <div class="title-stack">
-            <div class="title-line">
-              <h1 class="app-title">nju-connect</h1>
-              <span class="gateway-tag" id="gateway-tag">vpn.nju.edu.cn</span>
-            </div>
-            <p class="status-subtitle" id="status-subtitle">正在读取状态…</p>
-          </div>
-        </div>
-
-        <div class="header-tools">
-          <button type="button" class="tool-pill" id="btn-lang" title="切换中英文 / Toggle Language">EN</button>
-          <button type="button" class="tool-pill icon-pill" id="btn-theme" title="切换外观 / Toggle Theme" aria-label="Toggle theme">
-            <svg viewBox="0 0 16 16" class="tool-icon" id="theme-icon">
-              <path d="M13.2 10.1A5.5 5.5 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3Z"/>
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- SOCKS5 Endpoint Copy Bar -->
-      <div class="socks-bar">
-        <div class="socks-meta">
-          <span class="socks-label">SOCKS5</span>
-          <code class="socks-addr" id="socks-addr">127.0.0.1:1081</code>
-          <span class="zero-route-badge" id="zero-route-badge">零路由侵入</span>
-        </div>
-        <button type="button" class="copy-chip" id="btn-copy-socks">
-          <span id="copy-socks-label">复制</span>
+  <main class="panel">
+    <header class="topbar">
+      <span class="dot" id="status-dot" aria-hidden="true"></span>
+      <h1 class="app-name">nju-connect</h1>
+      <span class="status-word" id="status-word" role="status"></span>
+      <button type="button" class="capsule hidden" id="btn-copy-socks"></button>
+      <div class="menu-anchor">
+        <button type="button" class="icon-btn" id="btn-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">
+          <svg viewBox="0 0 16 16" class="icon" aria-hidden="true"><circle cx="3" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="13" cy="8" r="1.25"/></svg>
         </button>
-      </div>
-
-      <!-- Segmented Backend Switch: Off | EasyConnect | aTrust -->
-      <div class="segmented-wrap">
-        <div class="segmented" role="tablist" aria-label="Backend selection">
-          <button type="button" class="seg-btn" data-mode="off" id="seg-off">关闭</button>
-          <button type="button" class="seg-btn" data-mode="easyconnect" id="seg-easyconnect">EasyConnect</button>
-          <button type="button" class="seg-btn" data-mode="atrust" id="seg-atrust">aTrust</button>
+        <div class="menu hidden" id="menu" role="menu">
+          <button type="button" class="menu-item" id="menu-account" role="menuitem"></button>
+          <button type="button" class="menu-item" id="menu-pac" role="menuitem"></button>
+          <button type="button" class="menu-item" id="menu-theme" role="menuitem"></button>
+          <button type="button" class="menu-item" id="menu-lang" role="menuitem"></button>
         </div>
       </div>
+    </header>
 
-      <!-- Dynamic Context Banner / Degraded Recovery / MFA / OAuth / Setup -->
-      <div id="context-area">
-        <!-- Forced Disconnect / Degraded Recovery Card -->
-        <div class="alert-card hidden" id="degraded-card">
-          <div class="alert-head">
-            <span class="alert-icon" aria-hidden="true">!</span>
-            <div class="alert-copy">
-              <div class="alert-title" id="degraded-title">连接意外中断</div>
-              <div class="alert-detail" id="degraded-detail"></div>
-            </div>
-          </div>
-          <div class="alert-actions">
-            <button type="button" class="btn btn-ghost hidden" id="btn-forget-degraded">清除 aTrust 会话</button>
-            <button type="button" class="btn btn-primary" id="btn-degraded-primary">重新连接</button>
-          </div>
-        </div>
+    <!-- Buttons are built from state.catalog.backends: Off | aTrust [| EasyConnect] -->
+    <div class="switch-row">
+      <div class="segmented" id="backend-switch" role="group"></div>
+    </div>
 
-        <!-- Status Notice / Info Row -->
-        <div class="notice-row hidden" id="notice-row">
-          <span class="spinner hidden" id="notice-spinner"></span>
-          <span class="notice-text" id="notice-text"></span>
-          <button type="button" class="link-btn" id="btn-open-setup">账号设置</button>
-        </div>
-
-        <!-- SMS Verification Code Prompt -->
-        <form class="drawer-card hidden" id="mfa-form" autocomplete="off">
-          <div class="drawer-title-row">
-            <span class="drawer-title" id="mfa-title">短信 / 动态验证码</span>
-            <span class="drawer-caption" id="mfa-dest"></span>
-          </div>
-          <div class="inline-input-row">
-            <input type="text" inputmode="numeric" class="text-input" id="mfa-input" placeholder="输入一次性验证码" maxlength="32">
-            <button type="submit" class="btn btn-primary" id="btn-mfa-submit">提交</button>
-          </div>
-          <p class="drawer-hint" id="mfa-hint">验证码仅通过本地管道单次传入 CLI，不落盘、不记日志。</p>
-        </form>
-
-        <!-- aTrust OAuth Login Helper -->
-        <form class="drawer-card hidden" id="oauth-form" autocomplete="off">
-          <div class="drawer-title-row">
-            <span class="drawer-title" id="oauth-title">南大统一身份认证 (aTrust OAuth)</span>
-          </div>
-          <button type="button" class="btn btn-secondary btn-full" id="btn-oauth-open">打开南大统一身份认证页面</button>
-          <div class="inline-input-row">
-            <input type="url" class="text-input mono-input" id="oauth-input" placeholder="粘贴跳转后的 https://vpn.nju.edu.cn/passport/v1/auth/httpsOauth2?... 地址">
-            <button type="submit" class="btn btn-primary" id="btn-oauth-submit">完成</button>
-          </div>
-          <p class="drawer-hint" id="oauth-hint">登录完成后复制浏览器地址栏回调链接粘贴至此，全程仅留在本机。</p>
-        </form>
-
-        <!-- Setup / Credential Reset Drawer -->
-        <form class="drawer-card hidden" id="setup-form" autocomplete="off">
-          <div class="drawer-title-row">
-            <span class="drawer-title" id="setup-title">配置南大校园网账号</span>
-            <span class="drawer-caption" id="setup-backend-tag">EasyConnect</span>
-          </div>
-          <div class="field-grid">
-            <label class="field-label" for="setup-server" id="lbl-server">网关地址</label>
-            <input type="text" class="text-input mono-input" id="setup-server" value="vpn.nju.edu.cn" placeholder="vpn.nju.edu.cn">
-
-            <div class="hidden" id="atrust-auth-wrap">
-              <label class="field-label" for="setup-authtype" id="lbl-authtype">aTrust 登录方式</label>
-              <select class="text-input" id="setup-authtype">
-                <option value="auth/psw" id="opt-psw">账号密码登录 (auth/psw)</option>
-                <option value="httpsOauth2" id="opt-oauth">统一身份认证网页登录 (OAuth)</option>
-              </select>
-            </div>
-
-            <label class="field-label" for="setup-username" id="lbl-username">学号 / 工号</label>
-            <input type="text" class="text-input" id="setup-username" placeholder="例如 221250001">
-
-            <div id="password-field-wrap">
-              <label class="field-label" for="setup-password" id="lbl-password">统一身份认证 / VPN 密码</label>
-              <input type="password" class="text-input" id="setup-password" placeholder="保存在本机 0600 文件，双后端共用">
-            </div>
-          </div>
-          <p class="error-hint hidden" id="setup-error"></p>
-          <div class="drawer-actions">
-            <button type="button" class="btn btn-ghost hidden" id="btn-setup-forget">清除 aTrust 会话</button>
-            <div class="spacer"></div>
-            <button type="button" class="btn btn-ghost hidden" id="btn-setup-cancel">取消</button>
-            <button type="submit" class="btn btn-primary" id="btn-setup-save">保存并连接</button>
-          </div>
-        </form>
+    <!-- Contextual rows: each exists only while its state does -->
+    <section class="row alert-row hidden" id="alert-row" role="alert">
+      <div class="alert-text">
+        <span class="alert-title" id="alert-title"></span>
+        <span class="alert-reason hidden" id="alert-reason"></span>
       </div>
-
-      <!-- Live 30s Traffic Sparkline Section -->
-      <section class="card-section" id="traffic-section">
-        <div class="section-head">
-          <span class="section-title" id="lbl-live-traffic">实时流量</span>
-          <span class="section-caption" id="lbl-last-30s">最近 30 秒</span>
-        </div>
-
-        <div class="spark-grid">
-          <!-- Download Sparkline Card -->
-          <div class="spark-card">
-            <div class="spark-top">
-              <span class="spark-name dl-tint">
-                <span class="arrow-glyph">↓</span>
-                <span id="lbl-download">下行</span>
-              </span>
-              <span class="spark-rate" id="val-dl-rate">0 B/s</span>
-            </div>
-            <div class="spark-stage">
-              <svg viewBox="0 0 156 44" preserveAspectRatio="none" class="spark-svg" aria-hidden="true">
-                <defs>
-                  <linearGradient id="grad-dl" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#0a84ff" stop-opacity="0.24"/>
-                    <stop offset="100%" stop-color="#0a84ff" stop-opacity="0.0"/>
-                  </linearGradient>
-                </defs>
-                <polygon id="poly-dl" fill="url(#grad-dl)" points=""/>
-                <polyline id="line-dl" fill="none" stroke="#0a84ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" points=""/>
-              </svg>
-              <span class="spark-empty hidden" id="empty-dl">正在采样…</span>
-            </div>
-          </div>
-
-          <!-- Upload Sparkline Card -->
-          <div class="spark-card">
-            <div class="spark-top">
-              <span class="spark-name ul-tint">
-                <span class="arrow-glyph">↑</span>
-                <span id="lbl-upload">上行</span>
-              </span>
-              <span class="spark-rate" id="val-ul-rate">0 B/s</span>
-            </div>
-            <div class="spark-stage">
-              <svg viewBox="0 0 156 44" preserveAspectRatio="none" class="spark-svg" aria-hidden="true">
-                <defs>
-                  <linearGradient id="grad-ul" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#30b350" stop-opacity="0.22"/>
-                    <stop offset="100%" stop-color="#30b350" stop-opacity="0.0"/>
-                  </linearGradient>
-                </defs>
-                <polygon id="poly-ul" fill="url(#grad-ul)" points=""/>
-                <polyline id="line-ul" fill="none" stroke="#30b350" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" points=""/>
-              </svg>
-              <span class="spark-empty hidden" id="empty-ul">正在采样…</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="traffic-meta-row">
-          <div class="meta-item">
-            <span class="meta-label" id="lbl-session-total">累计</span>
-            <span class="meta-val" id="val-totals">↓ 0 B · ↑ 0 B</span>
-          </div>
-          <div class="meta-item">
-            <span class="meta-label" id="lbl-active-conns">连接数</span>
-            <span class="meta-val" id="val-conns">0 活跃</span>
-          </div>
-          <button type="button" class="link-btn" id="btn-edit-account">账号</button>
-        </div>
-      </section>
-
-      <!-- Collapsible Card 1: speed.nju.edu.cn Campus Speed Inspector -->
-      <section class="fold-section" id="speed-section">
-        <button type="button" class="fold-trigger" id="btn-toggle-speed" aria-expanded="false">
-          <div class="fold-left">
-            <span class="reach-dot" id="speed-dot"></span>
-            <span class="fold-title">speed.nju.edu.cn</span>
-            <span class="route-pill" id="speed-route-pill">待探测</span>
-          </div>
-          <div class="fold-right">
-            <span class="fold-summary" id="speed-summary">—</span>
-            <span class="chevron" id="speed-chevron">▾</span>
-          </div>
-        </button>
-
-        <div class="fold-body hidden" id="speed-body">
-          <div class="sub-block">
-            <div class="section-head">
-              <span class="sub-title" id="lbl-latency">HTTP 延迟 · 最近 10 次</span>
-              <button type="button" class="mini-btn" id="btn-speed-probe">探测延迟</button>
-            </div>
-            <div class="wide-chart-box">
-              <svg viewBox="0 0 336 38" preserveAspectRatio="none" class="spark-svg" aria-hidden="true">
-                <defs>
-                  <linearGradient id="grad-lat" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#7c2d8e" stop-opacity="0.24"/>
-                    <stop offset="100%" stop-color="#7c2d8e" stop-opacity="0.0"/>
-                  </linearGradient>
-                </defs>
-                <polygon id="poly-lat" fill="url(#grad-lat)" points=""/>
-                <polyline id="line-lat" fill="none" stroke="var(--brand)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points=""/>
-              </svg>
-              <span class="spark-empty hidden" id="empty-lat">暂无延迟样本</span>
-            </div>
-            <div class="stat-triad">
-              <div class="stat-cell">
-                <span class="stat-lbl" id="lbl-lat-med">中位数</span>
-                <span class="stat-num" id="val-lat-med">—</span>
-              </div>
-              <div class="stat-cell">
-                <span class="stat-lbl" id="lbl-lat-min">最小</span>
-                <span class="stat-num" id="val-lat-min">—</span>
-              </div>
-              <div class="stat-cell">
-                <span class="stat-lbl" id="lbl-lat-max">最大</span>
-                <span class="stat-num" id="val-lat-max">—</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="sub-divider"></div>
-
-          <div class="sub-block">
-            <div class="section-head">
-              <span class="sub-title" id="lbl-bandwidth">校园网带宽 (LibreSpeed)</span>
-              <button type="button" class="mini-btn mini-btn-accent" id="btn-speed-action">开始测速</button>
-            </div>
-            <div class="wide-chart-box">
-              <svg viewBox="0 0 336 42" preserveAspectRatio="none" class="spark-svg" aria-hidden="true">
-                <polygon id="poly-bw-dl" fill="url(#grad-dl)" points=""/>
-                <polyline id="line-bw-dl" fill="none" stroke="#0a84ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" points=""/>
-                <polyline id="line-bw-ul" fill="none" stroke="#30b350" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points=""/>
-              </svg>
-              <span class="spark-empty hidden" id="empty-bw">尚未运行带宽测速</span>
-            </div>
-            <div class="stat-triad">
-              <div class="stat-cell">
-                <span class="stat-lbl dl-tint" id="lbl-bw-dl">下行带宽</span>
-                <span class="stat-num" id="val-bw-dl">—</span>
-              </div>
-              <div class="stat-cell">
-                <span class="stat-lbl ul-tint" id="lbl-bw-ul">上行带宽</span>
-                <span class="stat-num" id="val-bw-ul">—</span>
-              </div>
-              <div class="stat-cell">
-                <span class="stat-lbl">Ping</span>
-                <span class="stat-num" id="val-bw-ping">—</span>
-              </div>
-            </div>
-            <p class="speed-msg hidden" id="speed-msg"></p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Collapsible Card 2: Ecosystem Quick-Connect -->
-      <section class="fold-section" id="eco-section">
-        <button type="button" class="fold-trigger" id="btn-toggle-eco" aria-expanded="false">
-          <div class="fold-left">
-            <span class="eco-glyph" aria-hidden="true">⇄</span>
-            <span class="fold-title" id="lbl-eco-title">生态接入</span>
-            <span class="route-pill" id="lbl-eco-badge">PAC · 代理 · SSH</span>
-          </div>
-          <div class="fold-right">
-            <span class="chevron" id="eco-chevron">▾</span>
-          </div>
-        </button>
-
-        <div class="fold-body hidden" id="eco-body">
-          <div class="eco-tabs" role="tablist">
-            <button type="button" class="eco-tab active" data-tab="pac" id="tab-pac">PAC 分流</button>
-            <button type="button" class="eco-tab" data-tab="switchyomega" id="tab-omega">SwitchyOmega</button>
-            <button type="button" class="eco-tab" data-tab="singbox" id="tab-singbox">sing-box</button>
-            <button type="button" class="eco-tab" data-tab="mihomo" id="tab-mihomo">Mihomo</button>
-            <button type="button" class="eco-tab" data-tab="ssh" id="tab-ssh">SSH 集群</button>
-            <button type="button" class="eco-tab" data-tab="terminal" id="tab-terminal">终端 / Git</button>
-          </div>
-
-          <p class="eco-desc" id="eco-desc">南大校内网段与知网、IEEE、ACM、Springer、Nature 等学术库走 SOCKS5，其余流量直连。</p>
-
-          <div class="code-box">
-            <pre class="code-pre"><code id="eco-code"></code></pre>
-            <div class="code-actions">
-              <a class="mini-btn" href="/nju-campus.pac" download="nju-campus.pac" id="btn-download-pac">下载 .pac</a>
-              <button type="button" class="mini-btn mini-btn-accent" id="btn-copy-eco">复制配置</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Subtle Demo Scenario Switcher (only visible when --demo and not ?nodemo=1) -->
-      <footer class="demo-bar hidden" id="demo-bar">
-        <span class="demo-tag">DEMO</span>
-        <button type="button" class="demo-chip" data-demo="connected">Connected</button>
-        <button type="button" class="demo-chip" data-demo="waiting_mfa">SMS MFA</button>
-        <button type="button" class="demo-chip" data-demo="waiting_oauth">OAuth</button>
-        <button type="button" class="demo-chip" data-demo="forced_disconnect">Drop</button>
-        <button type="button" class="demo-chip" data-demo="credential_rejected">Auth Err</button>
-      </footer>
+      <button type="button" class="btn hidden" id="btn-alert-forget"></button>
+      <button type="button" class="btn btn-primary" id="btn-alert-primary"></button>
     </section>
+
+    <section class="row notice-row hidden" id="notice-row" role="status">
+      <span class="notice-text" id="notice-text"></span>
+    </section>
+
+    <form class="row form-row hidden" id="mfa-form" autocomplete="off">
+      <div class="row-head">
+        <label class="row-title" id="mfa-title" for="mfa-input"></label>
+        <span class="row-aside" id="mfa-dest"></span>
+      </div>
+      <div class="input-line">
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" class="input input-code" id="mfa-input" maxlength="32">
+        <button type="submit" class="btn btn-primary" id="btn-mfa-submit"></button>
+      </div>
+    </form>
+
+    <form class="row form-row hidden" id="oauth-form" autocomplete="off">
+      <div class="row-head">
+        <span class="row-title" id="oauth-title"></span>
+        <button type="button" class="btn" id="btn-oauth-open"></button>
+      </div>
+      <div class="input-line">
+        <input type="url" class="input" id="oauth-input">
+        <button type="submit" class="btn btn-primary" id="btn-oauth-submit"></button>
+      </div>
+    </form>
+
+    <form class="row form-row hidden" id="setup-form" autocomplete="off">
+      <div class="fields">
+        <div class="field">
+          <label class="field-label" id="lbl-server" for="setup-server"></label>
+          <input type="text" class="input" id="setup-server" value="vpn.nju.edu.cn" spellcheck="false">
+        </div>
+        <div class="field hidden" id="field-authtype">
+          <label class="field-label" id="lbl-authtype" for="setup-authtype"></label>
+          <select class="input" id="setup-authtype">
+            <option value="auth/psw" id="opt-psw"></option>
+            <option value="httpsOauth2" id="opt-oauth"></option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" id="lbl-username" for="setup-username"></label>
+          <input type="text" class="input" id="setup-username" spellcheck="false">
+        </div>
+        <div class="field" id="field-password">
+          <label class="field-label" id="lbl-password" for="setup-password"></label>
+          <input type="password" autocomplete="off" class="input" id="setup-password">
+        </div>
+      </div>
+      <p class="form-error hidden" id="setup-error" role="alert"></p>
+      <div class="form-actions">
+        <button type="button" class="btn btn-lead hidden" id="btn-setup-forget"></button>
+        <button type="button" class="btn hidden" id="btn-setup-cancel"></button>
+        <button type="submit" class="btn btn-primary" id="btn-setup-save"></button>
+      </div>
+    </form>
+
+    <!-- Live traffic: one chart, two series -->
+    <section class="row hidden" id="traffic-section">
+      <div class="row-head">
+        <span class="row-title" id="lbl-traffic"></span>
+      </div>
+      <div class="chart">
+        <svg viewBox="0 0 312 48" preserveAspectRatio="none" class="chart-svg" aria-hidden="true">
+          <polygon class="area area-main" id="area-dl" points=""/>
+          <polyline class="line line-alt" id="line-ul" points=""/>
+          <polyline class="line line-main" id="line-dl" points=""/>
+        </svg>
+        <span class="chart-empty hidden" id="empty-traffic"></span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-label key-main" id="lbl-dl"></span>
+          <span class="stat-value" id="val-dl-rate"></span>
+          <span class="stat-detail" id="val-dl-total"></span>
+        </div>
+        <div class="stat">
+          <span class="stat-label key-alt" id="lbl-ul"></span>
+          <span class="stat-value" id="val-ul-rate"></span>
+          <span class="stat-detail" id="val-ul-total"></span>
+        </div>
+        <div class="stat">
+          <span class="stat-label" id="lbl-conns"></span>
+          <span class="stat-value" id="val-conns"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Campus speed -->
+    <section class="fold" id="speed-section">
+      <button type="button" class="fold-trigger" id="btn-toggle-speed" aria-expanded="false" aria-controls="speed-body">
+        <span class="dot dot-small" id="speed-dot" aria-hidden="true"></span>
+        <span class="fold-title">speed.nju.edu.cn</span>
+        <span class="fold-value" id="speed-summary"></span>
+        <svg viewBox="0 0 16 16" class="icon chevron" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </button>
+      <div class="fold-body hidden" id="speed-body">
+        <div class="block">
+          <div class="row-head">
+            <span class="row-title" id="lbl-latency"></span>
+            <button type="button" class="btn" id="btn-speed-probe"></button>
+          </div>
+          <div class="chart chart-short">
+            <svg viewBox="0 0 312 32" preserveAspectRatio="none" class="chart-svg" aria-hidden="true">
+              <polygon class="area area-main" id="area-lat" points=""/>
+              <polyline class="line line-main" id="line-lat" points=""/>
+            </svg>
+            <span class="chart-empty hidden" id="empty-lat"></span>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat-label" id="lbl-lat-med"></span><span class="stat-value" id="val-lat-med"></span></div>
+            <div class="stat"><span class="stat-label" id="lbl-lat-min"></span><span class="stat-value" id="val-lat-min"></span></div>
+            <div class="stat"><span class="stat-label" id="lbl-lat-max"></span><span class="stat-value" id="val-lat-max"></span></div>
+          </div>
+        </div>
+        <div class="block">
+          <div class="row-head">
+            <span class="row-title" id="lbl-bandwidth"></span>
+            <button type="button" class="btn" id="btn-speed-action"></button>
+          </div>
+          <div class="chart chart-short">
+            <svg viewBox="0 0 312 32" preserveAspectRatio="none" class="chart-svg" aria-hidden="true">
+              <polygon class="area area-main" id="area-bw-dl" points=""/>
+              <polyline class="line line-alt" id="line-bw-ul" points=""/>
+              <polyline class="line line-main" id="line-bw-dl" points=""/>
+            </svg>
+            <span class="chart-empty hidden" id="empty-bw"></span>
+          </div>
+          <div class="stats">
+            <div class="stat"><span class="stat-label key-main" id="lbl-bw-dl"></span><span class="stat-value" id="val-bw-dl"></span></div>
+            <div class="stat"><span class="stat-label key-alt" id="lbl-bw-ul"></span><span class="stat-value" id="val-bw-ul"></span></div>
+            <div class="stat"><span class="stat-label">Ping</span><span class="stat-value" id="val-bw-ping"></span></div>
+          </div>
+          <p class="form-error hidden" id="speed-msg"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Routing configs for the proxy clients: one row, each button copies -->
+    <section class="copy-row">
+      <span class="copy-title" id="lbl-copy-config"></span>
+      <button type="button" class="btn" data-copy="singbox">sing-box</button>
+      <button type="button" class="btn" data-copy="mihomo">Mihomo</button>
+    </section>
+
+    <!-- Demo scenarios (--demo only, hidden by ?nodemo=1) -->
+    <footer class="demo-bar hidden" id="demo-bar">
+      <button type="button" class="demo-chip" data-demo="connected">Connected</button>
+      <button type="button" class="demo-chip" data-demo="stopped">Off</button>
+      <button type="button" class="demo-chip" data-demo="waiting_mfa">MFA</button>
+      <button type="button" class="demo-chip" data-demo="waiting_oauth">OAuth</button>
+      <button type="button" class="demo-chip" data-demo="forced_disconnect">Drop</button>
+      <button type="button" class="demo-chip" data-demo="credential_rejected">Auth</button>
+      <button type="button" class="demo-chip" data-demo="setup">Setup</button>
+    </footer>
   </main>
   <script src="/assets/app.js"></script>
 </body>

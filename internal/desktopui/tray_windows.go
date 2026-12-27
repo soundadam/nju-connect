@@ -444,7 +444,7 @@ func (t *winTrayRuntime) notifyTray(action uint32) error {
 	nid.UCallbackMessage = wmTrayCallback
 	nid.HIcon = hIcon
 
-	tip := trayTooltipText(snap)
+	tip := "nju-connect · " + trayTooltipBody(snap)
 	utf16Tip, err := windows.UTF16FromString(tip)
 	if err == nil {
 		maxCopy := len(nid.SzTip) - 1
@@ -461,25 +461,6 @@ func (t *winTrayRuntime) notifyTray(action uint32) error {
 	return nil
 }
 
-func trayTooltipText(snap PanelSnapshot) string {
-	switch snap.Scenario {
-	case ScenarioConnected:
-		return fmt.Sprintf("nju-connect · %s Connected\nSOCKS5 %s", snap.Backend.Title(), snap.SOCKSListen)
-	case ScenarioConnecting, ScenarioReconnecting:
-		return fmt.Sprintf("nju-connect · %s Connecting…", snap.Backend.Title())
-	case ScenarioWaitingMFA:
-		return "nju-connect · Verification code required"
-	case ScenarioWaitingOAuth:
-		return "nju-connect · NJU OAuth login required"
-	case ScenarioCredentialRejected:
-		return "nju-connect · Authentication failed"
-	case ScenarioTransportFailed:
-		return "nju-connect · Disconnected unexpectedly"
-	default:
-		return "nju-connect · Disconnected"
-	}
-}
-
 func (t *winTrayRuntime) showContextMenu(hwnd windows.Handle) {
 	hMenuRaw, _, _ := procCreatePopupMenu.Call()
 	if hMenuRaw == 0 {
@@ -492,33 +473,17 @@ func (t *winTrayRuntime) showContextMenu(hwnd windows.Handle) {
 	snap := t.snap
 	t.mu.Unlock()
 
-	statusText := "nju-connect · Disconnected"
-	if snap.Scenario == ScenarioConnected {
-		statusText = fmt.Sprintf("nju-connect · %s (%s)", snap.Backend.Title(), snap.SOCKSListen)
-	} else if snap.Phase == PhaseDegraded {
-		statusText = "nju-connect · Attention Required"
-	} else if snap.ServiceEnabled {
-		statusText = fmt.Sprintf("nju-connect · %s Connecting…", snap.Backend.Title())
-	}
-
-	appendWinMenuItem(hMenu, mfString|mfDisabled|mfGrayed, 0, statusText)
-	appendWinMenuItem(hMenu, mfSeparator, 0, "")
-	appendWinMenuItem(hMenu, mfString, menuCmdOpenPanel, "Open Control Panel")
+	appendWinMenuItem(hMenu, mfString|mfDisabled|mfGrayed, 0, trayStatusText(snap))
+	appendWinMenuItem(hMenu, mfString, menuCmdOpenPanel, "Open")
 	_, _, _ = procSetMenuDefaultItem.Call(uintptr(hMenu), menuCmdOpenPanel, 0)
 
 	appendWinMenuItem(hMenu, mfSeparator, 0, "")
-	easyFlags := uint32(mfString)
-	if snap.ServiceEnabled && snap.Backend == BackendEasyConnect {
-		easyFlags |= mfChecked
+	if snap.Catalog.Has(BackendEasyConnect) {
+		appendWinMenuItem(hMenu, winBackendFlags(snap, BackendEasyConnect), menuCmdConnectEasy, BackendEasyConnect.Title())
 	}
-	appendWinMenuItem(hMenu, easyFlags, menuCmdConnectEasy, "Connect EasyConnect")
-
-	atrustFlags := uint32(mfString)
-	if snap.ServiceEnabled && snap.Backend == BackendATrust {
-		atrustFlags |= mfChecked
+	if snap.Catalog.Has(BackendATrust) || len(snap.Catalog.Backends) == 0 {
+		appendWinMenuItem(hMenu, winBackendFlags(snap, BackendATrust), menuCmdConnectATrust, BackendATrust.Title())
 	}
-	appendWinMenuItem(hMenu, atrustFlags, menuCmdConnectATrust, "Connect aTrust")
-
 	discFlags := uint32(mfString)
 	if !snap.ServiceEnabled {
 		discFlags |= mfDisabled | mfGrayed
@@ -526,11 +491,12 @@ func (t *winTrayRuntime) showContextMenu(hwnd windows.Handle) {
 	appendWinMenuItem(hMenu, discFlags, menuCmdDisconnect, "Disconnect")
 
 	appendWinMenuItem(hMenu, mfSeparator, 0, "")
-	appendWinMenuItem(hMenu, mfString, menuCmdCopySOCKS, fmt.Sprintf("Copy SOCKS5 (%s)", snap.SOCKSListen))
-	appendWinMenuItem(hMenu, mfString, menuCmdCopyPAC, "Copy Campus Auto-PAC URL")
+	appendWinMenuItem(hMenu, mfString, menuCmdCopySOCKS, "Copy SOCKS5")
+	appendWinMenuItem(hMenu, mfString, menuCmdCopyPAC, "Copy PAC URL")
 
 	appendWinMenuItem(hMenu, mfSeparator, 0, "")
 	if snap.ServiceEnabled {
+		// "&&" is a literal ampersand; a single one would mark a mnemonic.
 		appendWinMenuItem(hMenu, mfString, menuCmdDisconnectQuit, "Disconnect && Quit")
 	}
 	appendWinMenuItem(hMenu, mfString, menuCmdQuit, "Quit")
@@ -548,6 +514,15 @@ func (t *winTrayRuntime) showContextMenu(hwnd windows.Handle) {
 		0,
 	)
 	_, _, _ = procPostMessageW.Call(uintptr(hwnd), wmNull, 0, 0)
+}
+
+// winBackendFlags checks the entry of the backend in use.
+func winBackendFlags(snap PanelSnapshot, id BackendID) uint32 {
+	flags := uint32(mfString)
+	if snap.ServiceEnabled && snap.Backend == id {
+		flags |= mfChecked
+	}
+	return flags
 }
 
 func appendWinMenuItem(hMenu windows.Handle, flags uint32, id uintptr, label string) {

@@ -403,31 +403,14 @@ func (c *SNIClient) handleSNICall(msg dbusMessage) {
 	_ = c.sendError(msg.serial, msg.sender, "org.freedesktop.DBus.Error.UnknownMethod", msg.member)
 }
 
-func (c *SNIClient) snapshotSummary() (PanelSnapshot, string) {
+func (c *SNIClient) currentSnapshot() PanelSnapshot {
 	c.stateMu.Lock()
-	snap := c.snap.Clone()
-	c.stateMu.Unlock()
-
-	switch snap.Scenario {
-	case ScenarioConnected:
-		return snap, fmt.Sprintf("%s · Connected (%s)", snap.Backend.Title(), snap.SOCKSListen)
-	case ScenarioConnecting, ScenarioReconnecting:
-		return snap, fmt.Sprintf("%s · Connecting…", snap.Backend.Title())
-	case ScenarioWaitingMFA:
-		return snap, "Waiting for verification code"
-	case ScenarioWaitingOAuth:
-		return snap, "Waiting for NJU OAuth sign-in"
-	case ScenarioCredentialRejected:
-		return snap, "Authentication failed"
-	case ScenarioTransportFailed:
-		return snap, "Disconnected unexpectedly"
-	default:
-		return snap, "Disconnected"
-	}
+	defer c.stateMu.Unlock()
+	return c.snap.Clone()
 }
 
 func (c *SNIClient) writeSNIPropertyVariant(w *dbusWriter, prop string) bool {
-	snap, summary := c.snapshotSummary()
+	snap := c.currentSnapshot()
 	switch prop {
 	case "Category":
 		w.writeVariantString("SystemServices")
@@ -453,7 +436,7 @@ func (c *SNIClient) writeSNIPropertyVariant(w *dbusWriter, prop string) bool {
 		// Empty pixmap array (still pads to 8 after length=0 per D-Bus spec!)
 		w.writeArray(8, func(_ *dbusWriter) {})
 		w.writeString("nju-connect")
-		w.writeString(summary)
+		w.writeString(trayTooltipBody(snap))
 	default:
 		return false
 	}
@@ -543,7 +526,7 @@ func (c *SNIClient) writeMenuLayout(w *dbusWriter) {
 	c.stateMu.Lock()
 	rev := c.menuRev
 	c.stateMu.Unlock()
-	snap, summary := c.snapshotSummary()
+	snap := c.currentSnapshot()
 
 	w.writeUint32(rev)
 	// Root item: (i a{sv} av)
@@ -562,15 +545,21 @@ func (c *SNIClient) writeMenuLayout(w *dbusWriter) {
 		sep     bool
 	}
 	items := []itemSpec{
-		{id: 1, label: "nju-connect · " + summary, enabled: false},
-		{id: 2, label: "Open Control Panel", enabled: true},
+		{id: 1, label: trayStatusText(snap), enabled: false},
+		{id: 2, label: "Open", enabled: true},
 		{id: 10, sep: true, enabled: true},
-		{id: 3, label: "Connect EasyConnect", enabled: true},
-		{id: 4, label: "Connect aTrust", enabled: true},
-		{id: 5, label: "Disconnect", enabled: snap.ServiceEnabled},
-		{id: 11, sep: true, enabled: true},
-		{id: 6, label: "Quit", enabled: true},
 	}
+	if snap.Catalog.Has(BackendEasyConnect) {
+		items = append(items, itemSpec{id: 3, label: BackendEasyConnect.Title(), enabled: true})
+	}
+	if snap.Catalog.Has(BackendATrust) || len(snap.Catalog.Backends) == 0 {
+		items = append(items, itemSpec{id: 4, label: BackendATrust.Title(), enabled: true})
+	}
+	items = append(items,
+		itemSpec{id: 5, label: "Disconnect", enabled: snap.ServiceEnabled},
+		itemSpec{id: 11, sep: true, enabled: true},
+		itemSpec{id: 6, label: "Quit", enabled: true},
+	)
 
 	w.writeArray(1, func(cw *dbusWriter) {
 		for _, it := range items {

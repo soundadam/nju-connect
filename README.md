@@ -97,7 +97,7 @@ CGO_ENABLED=0 go build -o bin/nju-connect-desktop ./cmd/nju-connect-desktop
 ### 图形界面
 
 - **macOS**：启动 `nju-connect.app`，点击菜单栏盾牌图标即可填写账号、切换 `EasyConnect` / `aTrust`、查看实时上下行流量或运行 `speed.nju.edu.cn` 校园测速。
-- **Windows / Linux**：启动 `nju-connect-desktop`（托盘常驻，左键打开控制面板，右键快捷连接/断开/复制 `127.0.0.1:1081`），可在面板「生态接入」卡片一键复制 `/proxy.pac` 自动分流链接、`sing-box`、`Mihomo` 或 `SSH` 配置。
+- **Windows / Linux**：启动 `nju-connect-desktop`（托盘常驻，左键打开控制面板，右键快捷连接/断开/复制 `127.0.0.1:1081`），面板底部可一键复制 `sing-box` 或 `Mihomo` 分流配置，「…」菜单可复制 `/proxy.pac` 自动分流链接。
 
 ### 命令行
 

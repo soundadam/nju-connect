@@ -15,6 +15,11 @@ import (
 	"time"
 )
 
+// appWindowSizeArg is the initial outer window size: a compact connected panel
+// (~340x304 content) plus typical OS title bar and borders. app.js also tracks
+// the rendered panel height so expanding/collapsing sections leaves no blank void.
+const appWindowSizeArg = "--window-size=356,344"
+
 // ValidateLoopbackLaunchURL verifies rawURL is strictly an http:// loopback URL.
 func ValidateLoopbackLaunchURL(rawURL string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(rawURL))
@@ -58,7 +63,7 @@ func OpenAppWindow(launchURL string) error {
 
 func openAppWindowWindows(safeURL string) error {
 	for _, bin := range findWindowsAppBrowsers() {
-		cmd := exec.Command(bin, "--app="+safeURL, "--window-size=412,700")
+		cmd := exec.Command(bin, "--app="+safeURL, appWindowSizeArg)
 		configureChildCommand(cmd)
 		if err := cmd.Start(); err == nil {
 			go func() { _ = cmd.Wait() }()
@@ -121,7 +126,7 @@ func openAppWindowLinux(safeURL string) error {
 	}
 	for _, name := range appBrowsers {
 		if bin, err := exec.LookPath(name); err == nil {
-			cmd := exec.Command(bin, "--app="+safeURL, "--window-size=412,700")
+			cmd := exec.Command(bin, "--app="+safeURL, appWindowSizeArg)
 			if err := cmd.Start(); err == nil {
 				go func() { _ = cmd.Wait() }()
 				return nil
@@ -146,7 +151,7 @@ func openAppWindowDarwin(safeURL string) error {
 	}
 	for _, bin := range macAppBrowsers {
 		if isExecutableFile(bin) {
-			cmd := exec.Command(bin, "--app="+safeURL, "--window-size=412,700")
+			cmd := exec.Command(bin, "--app="+safeURL, appWindowSizeArg)
 			if err := cmd.Start(); err == nil {
 				go func() { _ = cmd.Wait() }()
 				return nil

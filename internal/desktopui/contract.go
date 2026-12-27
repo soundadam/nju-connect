@@ -58,13 +58,6 @@ func DefaultBackendCatalog() BackendCatalog {
 		SOCKSListen:   DefaultSOCKSListen,
 		Backends: []BackendDescriptor{
 			{
-				ID:             BackendEasyConnect,
-				DisplayName:    "EasyConnect",
-				ShortName:      "easyconnect",
-				DefaultGateway: "vpn.nju.edu.cn",
-				Authentication: []string{"shared_password", "verification_code"},
-			},
-			{
 				ID:             BackendATrust,
 				DisplayName:    "aTrust",
 				ShortName:      "aTrust",
@@ -83,6 +76,24 @@ func (c BackendCatalog) Descriptor(id BackendID) (BackendDescriptor, bool) {
 		}
 	}
 	return BackendDescriptor{}, false
+}
+
+// Has reports whether id is advertised by the CLI backend catalog.
+func (c BackendCatalog) Has(id BackendID) bool {
+	_, ok := c.Descriptor(id)
+	return ok
+}
+
+// DefaultBackend returns the preferred backend in the catalog (aTrust when
+// present, otherwise the first entry).
+func (c BackendCatalog) DefaultBackend() BackendID {
+	if c.Has(BackendATrust) {
+		return BackendATrust
+	}
+	if len(c.Backends) > 0 {
+		return c.Backends[0].ID
+	}
+	return BackendATrust
 }
 
 // TrafficPayload matches the `traffic` object in `nju-connect status --json`.

@@ -50,7 +50,7 @@ func NewDemoController(version string) *DemoController {
 		Phase:              PhaseConnected,
 		IconState:          IconConnected,
 		ServiceEnabled:     true,
-		Backend:            BackendEasyConnect,
+		Backend:            BackendATrust,
 		GatewayServer:      "vpn.nju.edu.cn",
 		Username:           "221250001",
 		AuthType:           "auth/psw",
@@ -61,7 +61,7 @@ func NewDemoController(version string) *DemoController {
 		Catalog:            DefaultBackendCatalog(),
 		Ecosystem:          GenerateEcosystemSnippets(DefaultSOCKSListen, ""),
 	}
-	d.seedConnectedDemoDataLocked(BackendEasyConnect)
+	d.seedConnectedDemoDataLocked(BackendATrust)
 	return d
 }
 
@@ -199,12 +199,12 @@ func (d *DemoController) Subscribe() (<-chan PanelSnapshot, func()) {
 func (d *DemoController) SetDemoScenario(name string) error {
 	d.mu.Lock()
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "connected", "easyconnect":
-		d.state.DemoScenario = "connected"
-		d.seedConnectedDemoDataLocked(BackendEasyConnect)
-	case "atrust", "connected_atrust":
+	case "connected", "atrust", "connected_atrust":
 		d.state.DemoScenario = "connected_atrust"
 		d.seedConnectedDemoDataLocked(BackendATrust)
+	case "easyconnect":
+		d.state.DemoScenario = "connected"
+		d.seedConnectedDemoDataLocked(BackendEasyConnect)
 	case "stopped", "off":
 		d.state.DemoScenario = "stopped"
 		d.state.ServiceEnabled = false

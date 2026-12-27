@@ -23,7 +23,7 @@
 
 ### 1.1 使用 `nju-connect-desktop` 内置 PAC（Windows / Linux）
 
-启动 `nju-connect-desktop` 后，控制面板内置了本地 PAC 地址（面板内点击复制 `/proxy.pac` 链接，或直接下载 `nju-campus.pac` 文件）。将该 PAC URL 填入系统代理的「自动配置脚本」或浏览器扩展即可。
+启动 `nju-connect-desktop` 后，控制面板内置了本地 PAC 地址（在面板「…」菜单点「复制 PAC 地址」，托盘菜单里也有）。将该 PAC URL 填入系统代理的「自动配置脚本」或浏览器扩展即可。
 
 ### 1.2 独立 `nju-campus.pac` 文件（全平台通用）
 
@@ -93,18 +93,19 @@ function FindProxyForURL(url, host) {
       return CAMPUS_PROXY;
     }
   }
-  // 南大校内 IPv4 网段
+  // 南大校内公网/CERNET IPv4 网段（不含 172.16.0.0/12 以免与 Docker/WSL2 冲突；
+  // 如需访问 172.16.x 校内私网主机，可自行追加 isInNet 规则）
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    if (isInNet(host, "114.212.0.0", "255.255.0.0") ||
-        isInNet(host, "219.219.112.0", "255.255.240.0") ||
-        isInNet(host, "210.28.128.0", "255.255.240.0") ||
-        isInNet(host, "210.29.240.0", "255.255.240.0") ||
-        isInNet(host, "202.119.32.0", "255.255.224.0") ||
-        isInNet(host, "58.192.32.0", "255.255.240.0") ||
+    if (isInNet(host, "58.192.32.0", "255.255.240.0") ||
         isInNet(host, "58.192.48.0", "255.255.248.0") ||
         isInNet(host, "58.193.224.0", "255.255.224.0") ||
+        isInNet(host, "114.212.0.0", "255.255.0.0") ||
         isInNet(host, "180.209.0.0", "255.255.240.0") ||
-        isInNet(host, "172.16.0.0", "255.240.0.0")) {
+        isInNet(host, "202.119.32.0", "255.255.224.0") ||
+        isInNet(host, "202.127.247.0", "255.255.255.0") ||
+        isInNet(host, "210.28.128.0", "255.255.240.0") ||
+        isInNet(host, "210.29.240.0", "255.255.240.0") ||
+        isInNet(host, "219.219.112.0", "255.255.240.0")) {
       return CAMPUS_PROXY;
     }
   }
@@ -278,15 +279,16 @@ rules:
   - DOMAIN-SUFFIX,nature.com,NJU-Campus
 
   # 3. 南大校内 IPv4 网段（仅 TCP）
-  - AND,((NETWORK,TCP),(IP-CIDR,114.212.0.0/16,no-resolve)),NJU-Campus
-  - AND,((NETWORK,TCP),(IP-CIDR,219.219.112.0/20,no-resolve)),NJU-Campus
-  - AND,((NETWORK,TCP),(IP-CIDR,210.28.128.0/20,no-resolve)),NJU-Campus
-  - AND,((NETWORK,TCP),(IP-CIDR,210.29.240.0/20,no-resolve)),NJU-Campus
-  - AND,((NETWORK,TCP),(IP-CIDR,202.119.32.0/19,no-resolve)),NJU-Campus
   - AND,((NETWORK,TCP),(IP-CIDR,58.192.32.0/20,no-resolve)),NJU-Campus
   - AND,((NETWORK,TCP),(IP-CIDR,58.192.48.0/21,no-resolve)),NJU-Campus
   - AND,((NETWORK,TCP),(IP-CIDR,58.193.224.0/19,no-resolve)),NJU-Campus
+  - AND,((NETWORK,TCP),(IP-CIDR,114.212.0.0/16,no-resolve)),NJU-Campus
   - AND,((NETWORK,TCP),(IP-CIDR,180.209.0.0/20,no-resolve)),NJU-Campus
+  - AND,((NETWORK,TCP),(IP-CIDR,202.119.32.0/19,no-resolve)),NJU-Campus
+  - AND,((NETWORK,TCP),(IP-CIDR,202.127.247.0/24,no-resolve)),NJU-Campus
+  - AND,((NETWORK,TCP),(IP-CIDR,210.28.128.0/20,no-resolve)),NJU-Campus
+  - AND,((NETWORK,TCP),(IP-CIDR,210.29.240.0/20,no-resolve)),NJU-Campus
+  - AND,((NETWORK,TCP),(IP-CIDR,219.219.112.0/20,no-resolve)),NJU-Campus
 ```
 
 ### 2.3 `Tailscale`、`ZeroTier` 与前置代理链

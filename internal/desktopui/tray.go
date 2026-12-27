@@ -2,6 +2,46 @@ package desktopui
 
 import "context"
 
+// trayStatusWord is the status word shared with the panel header.
+func trayStatusWord(s Scenario) string {
+	switch s {
+	case ScenarioSetup:
+		return "Not set up"
+	case ScenarioConnecting:
+		return "Connecting"
+	case ScenarioWaitingMFA, ScenarioWaitingOAuth:
+		return "Verify"
+	case ScenarioConnected:
+		return "Connected"
+	case ScenarioReconnecting:
+		return "Reconnecting"
+	case ScenarioCredentialRejected:
+		return "Auth failed"
+	case ScenarioTransportFailed:
+		return "Disconnected"
+	default:
+		return "Off"
+	}
+}
+
+// trayStatusText is the one status line every tray surface shows. The backend
+// is named only while it says something: not when off or not set up.
+func trayStatusText(snap PanelSnapshot) string {
+	word := trayStatusWord(snap.Scenario)
+	if snap.Phase == PhaseStopped || snap.Phase == "" {
+		return word
+	}
+	return snap.Backend.Title() + " · " + word
+}
+
+// trayTooltipBody adds the SOCKS5 address to the status line once it is usable.
+func trayTooltipBody(snap PanelSnapshot) string {
+	if snap.Scenario == ScenarioConnected {
+		return trayStatusText(snap) + "\nSOCKS5 " + snap.SOCKSListen
+	}
+	return trayStatusText(snap)
+}
+
 // HostOptions configures the desktop system tray and app-window lifecycle.
 type HostOptions struct {
 	Controller  Controller

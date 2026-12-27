@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/app.css web/app.js
+//go:embed web/index.html web/tokens.css web/app.css web/app.js
 var embeddedWebFS embed.FS
 
 const (
@@ -117,6 +117,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 	mux.HandleFunc("/favicon.png", s.handleFavicon)
 	mux.HandleFunc("/launch", s.handleLaunch)
 	mux.HandleFunc("/", s.handleIndex)
+	mux.HandleFunc("/assets/tokens.css", s.handleAsset("web/tokens.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("/assets/app.css", s.handleAsset("web/app.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("/assets/app.js", s.handleAsset("web/app.js", "application/javascript; charset=utf-8"))
 

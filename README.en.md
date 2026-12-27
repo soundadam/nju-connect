@@ -97,7 +97,7 @@ CGO_ENABLED=0 go build -o bin/nju-connect-desktop ./cmd/nju-connect-desktop
 ### Graphical UI
 
 - **macOS**: Open `nju-connect.app`. Click the shield icon in the menu bar to configure credentials, switch between `EasyConnect` and `aTrust`, inspect live 30-second throughput, or run a `speed.nju.edu.cn` speed test.
-- **Windows / Linux**: Launch `nju-connect-desktop`. Left-click the tray icon to open the control panel (or right-click for quick connect/disconnect and copying `127.0.0.1:1081`). Use the **Ecosystem** section to copy the local `/proxy.pac` URL or ready-to-use snippets for `sing-box`, `Mihomo`, and `SSH`.
+- **Windows / Linux**: Launch `nju-connect-desktop`. Left-click the tray icon to open the control panel (or right-click for quick connect/disconnect and copying `127.0.0.1:1081`). Copy a ready-to-use `sing-box` or `Mihomo` routing config from the bottom row, or the local `/proxy.pac` URL from the **…** menu.
 
 ### Command line
 

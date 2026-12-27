@@ -155,7 +155,6 @@ func TestCampusPACRoutingAndSnippets(t *testing.T) {
 	const expectedProxy = "SOCKS5 127.0.0.1:1081; SOCKS 127.0.0.1:1081; DIRECT"
 
 	proxiedHosts := []string{
-		"vpn.nju.edu.cn",
 		"nju.edu.cn",
 		"ehall.nju.edu.cn",
 		"lib.njulib.cn",
@@ -171,11 +170,16 @@ func TestCampusPACRoutingAndSnippets(t *testing.T) {
 		"onlinelibrary.wiley.com",
 		"academic.oup.com",
 		"www.TaylorFrancis.com",
+		"58.192.32.10",
+		"58.192.48.10",
+		"58.193.224.10",
 		"114.212.81.10",
+		"180.209.0.10",
+		"202.119.32.10",
+		"202.127.247.10",
 		"210.28.132.9",
+		"210.29.240.10",
 		"219.219.118.20",
-		"172.16.1.1",
-		"172.31.255.254",
 	}
 	for _, host := range proxiedHosts {
 		if got := EvaluatePACTarget(host, "127.0.0.1:1081"); got != expectedProxy {
@@ -184,11 +188,18 @@ func TestCampusPACRoutingAndSnippets(t *testing.T) {
 	}
 
 	directHosts := []string{
+		"vpn.nju.edu.cn",
+		"ztna.nju.edu.cn",
 		"example.com",
 		"github.com",
 		"fake-nju.edu.cn",
 		"8.8.8.8",
+		"172.16.1.1",
+		"172.17.0.1",
+		"172.31.255.254",
 		"172.32.0.1",
+		"210.28.1.1",
+		"210.28.144.1",
 		"219.219.128.1",
 		"127.0.0.1",
 		"localhost",
@@ -207,21 +218,68 @@ func TestCampusPACRoutingAndSnippets(t *testing.T) {
 	if strings.Contains(pac, "dnsResolve(") {
 		t.Fatal("PAC script must not call blocking dnsResolve()")
 	}
-	if !strings.Contains(pac, `"114.212.0.0", "255.255.0.0"`) || !strings.Contains(pac, `"nju.edu.cn"`) {
+	if !strings.Contains(pac, `"114.212.0.0", "255.255.0.0"`) ||
+		!strings.Contains(pac, `"202.119.32.0", "255.255.224.0"`) ||
+		!strings.Contains(pac, `"vpn.nju.edu.cn": true`) ||
+		!strings.Contains(pac, `"nju.edu.cn"`) {
 		t.Fatalf("PAC script missing expected NJU rules: %s", pac)
+	}
+	if strings.Contains(pac, `"172.16.0.0"`) {
+		t.Fatalf("PAC script must not route Docker/WSL2 172.16.0.0/12: %s", pac)
 	}
 
 	// Verify ecosystem snippets including valid sing-box JSON.
 	snippets := GenerateEcosystemSnippets("127.0.0.1:1089", "http://127.0.0.1:54321/proxy.pac")
-	var singBoxCfg map[string]any
+	var singBoxCfg struct {
+		Route struct {
+			Rules []map[string]any `json:"rules"`
+		} `json:"route"`
+	}
 	if err := json.Unmarshal([]byte(snippets.SingBox), &singBoxCfg); err != nil {
 		t.Fatalf("sing-box snippet is not valid JSON: %v\n%s", err, snippets.SingBox)
+	}
+	// In sing-box, fields inside one rule are ANDed: domain_suffix and ip_cidr must be separate rules.
+	var hasDomainRule, hasCIDRRule bool
+	for i, rule := range singBoxCfg.Route.Rules {
+		_, hasDomain := rule["domain_suffix"]
+		_, hasCIDR := rule["ip_cidr"]
+		if hasDomain && hasCIDR {
+			t.Fatalf("sing-box rule %d combines domain_suffix and ip_cidr (ANDed in sing-box):\n%s", i, snippets.SingBox)
+		}
+		if hasDomain {
+			hasDomainRule = true
+		}
+		if hasCIDR && rule["outbound"] == "nju-campus" {
+			hasCIDRRule = true
+		}
+	}
+	if !hasDomainRule || !hasCIDRRule {
+		t.Fatalf("sing-box snippet must contain separate domain_suffix and ip_cidr campus rules:\n%s", snippets.SingBox)
 	}
 	if !strings.Contains(snippets.Mihomo, "port: 1089") || !strings.Contains(snippets.Mihomo, "no-resolve") {
 		t.Fatalf("unexpected mihomo snippet: %s", snippets.Mihomo)
 	}
-	if !strings.Contains(snippets.SSH, "127.0.0.1:1089") || !strings.Contains(snippets.SSH, "connect.exe") {
-		t.Fatalf("unexpected SSH snippet: %s", snippets.SSH)
+	// All authoritative NJU campus CIDRs must appear in both snippets, and 172.16.0.0/12 must not.
+	for _, block := range CampusIPv4Blocks {
+		if !strings.Contains(snippets.SingBox, block.CIDR) {
+			t.Errorf("sing-box snippet missing CIDR %s", block.CIDR)
+		}
+		if !strings.Contains(snippets.Mihomo, block.CIDR) {
+			t.Errorf("mihomo snippet missing CIDR %s", block.CIDR)
+		}
+	}
+	if strings.Contains(snippets.SingBox, "172.16.0.0/12") || strings.Contains(snippets.Mihomo, "172.16.0.0/12") {
+		t.Fatal("snippets must not include 172.16.0.0/12")
+	}
+	// The VPN's own traffic must leave directly, ahead of the campus rules.
+	for name, order := range map[string][3]string{
+		"sing-box": {snippets.SingBox, `"ztna.nju.edu.cn"`, `"nju.edu.cn"`},
+		"mihomo":   {snippets.Mihomo, "DOMAIN,ztna.nju.edu.cn,DIRECT", "DOMAIN-SUFFIX,nju.edu.cn"},
+	} {
+		gateway, campus := strings.Index(order[0], order[1]), strings.Index(order[0], order[2])
+		if gateway < 0 || campus < 0 || gateway > campus {
+			t.Errorf("%s: gateway rule at %d, campus rule at %d", name, gateway, campus)
+		}
 	}
 }
 
