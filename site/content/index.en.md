@@ -11,14 +11,14 @@ registry:
   github: soundadam/nju-connect
   docs: https://github.com/soundadam/nju-connect/blob/main/README.en.md
 release:
-  version: "1.3.0"
+  version: "1.4.0"
   license: AGPL-3.0
 modules:
   - type: promo
     description: >-
-      Connect to the NJU campus VPN without altering system networking. A running session exposes one local SOCKS5 port at `127.0.0.1:1081`; point only the apps that need campus access at it.
+      A lightweight native NJU campus VPN client built for off-campus research, lab GPU servers, HPC clusters, and library databases. It leaves system networking untouched and exposes a single local SOCKS5 port at `127.0.0.1:1081`.
     line: >-
-      {title} {version} is open source under {license}-or-later and supports EasyConnect and aTrust gateways. macOS ships a menu bar app, Windows and Linux ship a system tray and desktop control panel, and all three platforms share the same CLI.
+      {title} {version} is open source under {license}-or-later and wraps the aTrust gateway natively in Go (with optional EasyConnect via `-tags easyconnect`). macOS ships a menu bar app, Windows and Linux ship a system tray and desktop control panel, and all three platforms share one CLI.
     actions:
       - label: Install guide
         url: "{docs}"
@@ -26,9 +26,9 @@ modules:
         url: "https://github.com/{github}"
 
   - type: snapshot
-    title: Why not the official client
+    title: Why not the official client or Docker wrappers
     body: >-
-      Sangfor's EasyConnect and aTrust clients take over the host network on connect: they rewrite routes and DNS and install background services, colliding with local proxies, Tailscale, and Docker networks. {title} opens a single loopback SOCKS5 port instead. Routes, DNS, and firewall rules stay untouched, and nothing lingers after exit.
+      Sangfor's official aTrust client installs persistent system services and alters host routes, DNS, and network settings, colliding with local proxies, Tailscale, and Docker; container-wrapped alternatives still haul a full Docker virtualization layer and closed-source binary. {title} is a native Go binary with zero container overhead and strong throughput—exposing only `127.0.0.1:1081`. While your machine stays awake the tunnel stays up without random drops; sleep disconnects by gateway design, and waking back up only takes a quick verification code.
     note: >-
       Not affiliated with Nanjing University or Sangfor. The macOS app is ad-hoc signed and not notarized by Apple.
     metrics:

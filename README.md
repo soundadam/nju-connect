@@ -2,7 +2,7 @@
 
 简体中文 · [English](README.en.md) · [项目主页](https://soundadam.com/projects/nju-connect/) · [Releases 下载](https://github.com/soundadam/nju-connect/releases) · [分流与工具接入指南](docs/ecosystem.md)
 
-南京大学校园 VPN 的原生客户端：同时支持 **EasyConnect** 与 **aTrust** 两种网关，提供 **macOS 菜单栏应用**、**Windows 与 Linux 系统托盘及桌面控制面板**，以及三端共用的 **`nju-connect` 命令行**。
+南京大学校园 VPN 的原生客户端（默认基于 **aTrust** 网关，按需支持 **EasyConnect**）：专为南大师生在**寒暑假、出差或校外远程科研与学习**场景打造，方便稳定直连实验室 GPU 服务器、校内超算与图书馆文献库。提供 **macOS 菜单栏应用**、**Windows 与 Linux 系统托盘及桌面控制面板**，以及三端共用的 **`nju-connect` 命令行**。
 
 连接后只在本机回环地址上提供一个 SOCKS5 端口（默认 `127.0.0.1:1081`），不建虚拟网卡，不改系统路由表、DNS 或防火墙，不在后台留系统级常驻服务；长期密码与会话保存在本机配置目录内仅当前用户可读的文件里，不依赖系统钥匙串。
 
@@ -12,16 +12,21 @@
 
 ![终端命令行状态与校园测速](site/img/terminal.svg)
 
-## 为什么不用深信服官方客户端
+## 为什么选择 `nju-connect`
 
-| 维度 | 官方 EasyConnect / aTrust | `nju-connect` |
-| --- | --- | --- |
-| 网络影响 | 创建虚拟网卡并改写全局路由表与系统 DNS | 只监听本机回环 SOCKS5（默认 `127.0.0.1:1081`），0 路由与 DNS 改动 |
-| 后台驻留 | 安装系统级常驻守护服务与浏览器辅助进程 | 普通用户态进程，断开即退出，无特权后台残留 |
-| 代理与组网共存 | 易与 `sing-box`、`Mihomo`、`Tailscale`、`Docker`、`WSL2` 冲突 | 互不干扰；可直接作为 `sing-box` / `Mihomo` 的上游 SOCKS5 出站 |
-| 网关支持 | EasyConnect 与 aTrust 需分别安装两套客户端 | 同一程序内切换 EasyConnect 与 aTrust，共用同一监听端口 |
-| 桌面与无头支持 | 仅重型桌面客户端，不便在服务器或容器运行 | macOS 菜单栏、Windows/Linux 托盘面板、全功能 CLI、`systemd --user` 与 Docker |
-| 凭据与审计 | 闭源二进制 | `AGPL-3.0-or-later` 开源；本机 `0600` / 受保护 DACL 文件，密码不进参数或日志 |
+### 核心优势
+
+1. **零系统侵入（对比官方 aTrust）**：官方 aTrust 客户端会安装系统级常驻服务与网络组件，修改本机路由、DNS 与网络配置，卸载后常有残留，且容易与 `sing-box`、`Mihomo`、`Tailscale`、`Docker`、`WSL2` 冲突。`nju-connect` 仅以普通用户态进程在 `127.0.0.1:1081` 提供本地 SOCKS5，不动系统网络，退出即干净。
+2. **原生直连高性能（对比 `docker-easyconnect` 等容器套壳方案）**：同类方案通常把官方闭源客户端塞进 Docker 容器里运行，需要安装 Docker Desktop 与虚拟化层，内存开销大且多一层容器网络转发。`nju-connect` 是 **Go 原生单二进制直接封装**，零容器与虚拟化开销，常驻内存仅十几 MB，直连延迟低、吞吐强。
+3. **活跃常稳、休眠后轻量重连**：只要电脑保持活跃或处于唤醒状态，aTrust 隧道可长时间稳定在线不会无故断联；受限于校方后端会话机制，电脑进入休眠后会自动断开，唤醒后重新点击连接并填写一次验证码即可快速恢复，非常适合寒暑假远程连实验室服务器与超算工作。
+
+| 维度 | 官方 aTrust / EasyConnect | Docker 套壳方案 | `nju-connect` |
+| --- | --- | --- | --- |
+| 系统侵入性 | 安装系统级服务，修改路由表、DNS 与网络配置 | 依赖 Docker Desktop / 虚拟化层 | 普通用户态进程，只监听 `127.0.0.1:1081`，0 系统配置改动 |
+| 性能与开销 | 重型客户端 + 常驻后台进程 | 容器化运行，内存与网络转发开销高 | Go 原生单二进制直接封装，低延迟高吞吐，常驻仅十几 MB |
+| 代理与组网共存 | 易与 `sing-box`、`Mihomo`、`Tailscale`、`Docker`、`WSL2` 冲突 | 需手动处理容器端口与宿主机路由 | 天然共存；面板一键复制 `sing-box` / `Mihomo` 防回环分流配置 |
+| 桌面与无头支持 | 仅桌面客户端，不适合服务器/SSH 环境 | 偏命令行与容器部署，缺少桌面集成 | macOS 菜单栏、Windows/Linux 托盘面板（默认中文）、全功能 CLI、`systemd --user` 与 Docker |
+| 凭据与审计 | 闭源二进制 | 容器内仍运行官方闭源二进制 | `AGPL-3.0-or-later` 开源；本机 `0600` / 受保护 DACL 文件，密码不进参数或日志 |
 
 ## 安装
 
@@ -94,9 +99,9 @@ CGO_ENABLED=0 go build -o bin/nju-connect-desktop ./cmd/nju-connect-desktop
 
 ## 快速上手
 
-### 图形界面
+### 图形界面（默认中文）
 
-- **macOS**：启动 `nju-connect.app`，点击菜单栏盾牌图标即可填写账号、切换 `EasyConnect` / `aTrust`、查看实时上下行流量或运行 `speed.nju.edu.cn` 校园测速。
+- **macOS**：启动 `nju-connect.app`，点击菜单栏图标即可填写账号、连接 `aTrust`、查看实时上下行流量或运行 `speed.nju.edu.cn` 校园测速。
 - **Windows / Linux**：启动 `nju-connect-desktop`（托盘常驻，左键打开控制面板，右键快捷连接/断开/复制 `127.0.0.1:1081`），面板底部可一键复制 `sing-box` 或 `Mihomo` 分流配置，「…」菜单可复制 `/proxy.pac` 自动分流链接。
 
 ### 命令行
@@ -147,16 +152,19 @@ nju-connect account forget --session # 下次重新完整登录 aTrust
 
 在不支持光标重绘的终端里，设置 `TERM=dumb` 或 `NJU_CONNECT_ACCESSIBLE=1` 可退回纯文本行提示。`nju-connect dry-run` 可在不启动数据面的情况下验证 EasyConnect 鉴权握手。
 
-## 双协议后端
+## 网关后端说明
 
-默认后端为 `EasyConnect`；`aTrust` 后端封装了固定版本的 `mythologyli/zju-connect` 客户端核心并在前台维持会话（在 Linux 上可通过 `systemd --user` 托管后台常驻，架构细节见 [`docs/architecture.md`](docs/architecture.md)）：
+默认构建直接启用速度更快、维护活跃的 **`aTrust`** 后端（原生封装固定版本的 `mythologyli/zju-connect` 客户端核心并在前台维持会话；在 Linux 上可通过 `systemd --user` 托管后台常驻，架构细节见 [`docs/architecture.md`](docs/architecture.md)）。若仍需旧版 `EasyConnect` 后端，可在源码构建时传入 `EASYCONNECT=1`（即 `-tags easyconnect`）开启：
 
 ```sh
-nju-connect backends --json                 # 查看支持的网关后端目录
-nju-connect configure --backend atrust      # 切换后端（仅在未连接时允许修改）
+nju-connect backends --json                 # 查看当前构建启用的网关后端目录
 nju-connect setup --backend atrust --auth-type auth/psw
 nju-connect logout                          # 清除已保存的 aTrust 会话状态
+make build EASYCONNECT=1                    # 如需旧版 EasyConnect，按需编译开启
 ```
+
+> [!NOTE]
+> **关于休眠与重连**：只要电脑保持活跃或处于唤醒状态，aTrust 连接会持续稳定保持，不会无故断联；受限于校方后端机制，电脑进入休眠后会话会自动断开，唤醒后重新点击连接并填写一次验证码即可恢复。
 
 ## 校园测速 (`speed.nju.edu.cn`)
 

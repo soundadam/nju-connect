@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · English · [Project Page](https://soundadam.com/en/projects/nju-connect/) · [Releases](https://github.com/soundadam/nju-connect/releases) · [Ecosystem & Routing Guide](docs/ecosystem.md)
 
-A native campus VPN client for Nanjing University supporting both **EasyConnect** and **aTrust** gateways across **macOS**, **Windows**, and **Linux**.
+A native campus VPN client for Nanjing University (using **aTrust** by default, with optional **EasyConnect** via `-tags easyconnect`) across **macOS**, **Windows**, and **Linux** — built for off-campus research, lab GPU servers, HPC clusters, and library databases.
 
 `nju-connect` ships a native SwiftUI menu-bar app on macOS, a `CGO_ENABLED=0` system tray and desktop control panel (`nju-connect-desktop`) on Windows and Linux, and a single shared Go CLI (`nju-connect`) across all platforms. When connected, it exposes one local loopback SOCKS5 proxy (`127.0.0.1:1081` by default) without creating virtual adapters, rewriting system routes or DNS, modifying firewall rules, or installing privileged background daemons.
 
@@ -142,14 +142,16 @@ Set `TERM=dumb` or `NJU_CONNECT_ACCESSIBLE=1` to force plain line prompts on ter
 
 ## Protocol backends
 
-EasyConnect is the default backend. The aTrust backend wraps the pinned AGPL-3.0 `mythologyli/zju-connect` core and runs in the foreground (manageable as a background user service on Linux via `systemd --user`; see [`docs/architecture.md`](docs/architecture.md)).
+`aTrust` is the default backend: it wraps the pinned AGPL-3.0 `mythologyli/zju-connect` core natively in Go with zero Docker/container overhead (manageable as a background user service on Linux via `systemd --user`; see [`docs/architecture.md`](docs/architecture.md)). Legacy `EasyConnect` support can be enabled at build time with `EASYCONNECT=1` (`-tags easyconnect`).
 
 ```sh
 nju-connect backends --json                 # presentation-safe backend catalog
-nju-connect configure --backend atrust      # switch non-secret settings while stopped
 nju-connect setup --backend atrust --auth-type auth/psw
 nju-connect logout                          # clear saved aTrust session state
+make build EASYCONNECT=1                    # opt-in legacy EasyConnect build
 ```
+
+While your machine stays awake, the aTrust tunnel stays connected without random drops; sleep disconnects by gateway design, and waking back up only takes a quick verification code.
 
 ## Campus speed test
 
