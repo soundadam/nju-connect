@@ -31,6 +31,18 @@ const (
 // the same values cannot succeed.
 var ErrCredentialRejected = errors.New("gateway rejected the username or password")
 
+// ErrEasyConnectDisabled reports that the legacy EasyConnect backend was
+// excluded from this build (aTrust is the default backend).
+var ErrEasyConnectDisabled = errors.New(`easyconnect backend is disabled in this build; switch to atrust with "nju-connect configure --backend atrust" or rebuild with -tags easyconnect`)
+
+// DefaultName returns the default protocol backend for this build.
+func DefaultName() Name {
+	if EasyConnectEnabled {
+		return EasyConnect
+	}
+	return ATrust
+}
+
 type AuthenticationCapability string
 
 const (
@@ -50,8 +62,9 @@ type Descriptor struct {
 }
 
 func Catalog() []Descriptor {
-	return []Descriptor{
-		{
+	var catalog []Descriptor
+	if EasyConnectEnabled {
+		catalog = append(catalog, Descriptor{
 			ID:             EasyConnect,
 			DisplayName:    "EasyConnect",
 			ShortName:      "easyconnect",
@@ -60,19 +73,20 @@ func Catalog() []Descriptor {
 				AuthenticationSharedPassword,
 				AuthenticationVerification,
 			},
-		},
-		{
-			ID:             ATrust,
-			DisplayName:    "aTrust",
-			ShortName:      "aTrust",
-			DefaultGateway: DefaultATrustGateway,
-			Authentication: []AuthenticationCapability{
-				AuthenticationSharedPassword,
-				AuthenticationVerification,
-				AuthenticationOAuth,
-			},
-		},
+		})
 	}
+	catalog = append(catalog, Descriptor{
+		ID:             ATrust,
+		DisplayName:    "aTrust",
+		ShortName:      "aTrust",
+		DefaultGateway: DefaultATrustGateway,
+		Authentication: []AuthenticationCapability{
+			AuthenticationSharedPassword,
+			AuthenticationVerification,
+			AuthenticationOAuth,
+		},
+	})
+	return catalog
 }
 
 func ParseName(value string) (Name, error) {

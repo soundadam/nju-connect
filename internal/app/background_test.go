@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 package app
 
 import (

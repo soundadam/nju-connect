@@ -47,7 +47,9 @@ collect_licenses() {
 }
 
 go_build() { # <goos> <goarch> <cgo> <output>
-    CGO_ENABLED=$3 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$4" ./cmd/nju-connect
+    local tags=()
+    [[ ${EASYCONNECT:-0} == 1 ]] && tags=(-tags easyconnect)
+    CGO_ENABLED=$3 GOOS=$1 GOARCH=$2 go build "${tags[@]}" -trimpath -ldflags "-s -w -X main.version=$version" -o "$4" ./cmd/nju-connect
 }
 
 go_build_desktop() { # <goos> <goarch> <output>

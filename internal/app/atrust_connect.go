@@ -15,7 +15,6 @@ import (
 
 	"github.com/soundadam/nju-connect/internal/backend"
 	"github.com/soundadam/nju-connect/internal/backend/atrust"
-	"github.com/soundadam/nju-connect/internal/backend/easyconnect/session"
 	"github.com/soundadam/nju-connect/internal/config"
 	"github.com/soundadam/nju-connect/internal/credential"
 	"github.com/soundadam/nju-connect/internal/dial"
@@ -113,7 +112,7 @@ func connectATrust(ctx context.Context, deps Deps, paths config.Paths, configure
 	events.authenticated(backend.ATrust, connection.Resumed())
 	statusObserver.SOCKSListening(connection.SOCKSAddr().String())
 	statusObserver.AccessEvidence(true)
-	statusObserver.StateChanged(nativeapp.StateConnected)
+	statusObserver.StateChanged(runtime.StateConnected)
 	if err := connection.Run(runtimeContext); err != nil {
 		statusObserver.AccessEvidence(false)
 		return fmt.Errorf("aTrust transport: %w", err)

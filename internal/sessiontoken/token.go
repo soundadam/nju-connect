@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 // Package sessiontoken owns the native gateway token derived from an
 // authenticated EasyConnect gateway session.
 package sessiontoken

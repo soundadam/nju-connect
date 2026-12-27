@@ -85,7 +85,7 @@ func Setup(ctx context.Context, deps Deps, request SetupRequest) (SetupResult, e
 	hasSaved := loadErr == nil
 
 	if backendName == "" {
-		backendName = backend.EasyConnect
+		backendName = backend.DefaultName()
 		if hasSaved {
 			backendName = saved.BackendName()
 		}
@@ -94,6 +94,9 @@ func Setup(ctx context.Context, deps Deps, request SetupRequest) (SetupResult, e
 				return SetupResult{}, err
 			}
 		}
+	}
+	if backendName == backend.EasyConnect && !backend.EasyConnectEnabled {
+		return SetupResult{}, Usagef("select protocol backend: %w", backend.ErrEasyConnectDisabled)
 	}
 	if backendName != backend.ATrust && (strings.TrimSpace(request.AuthType) != "" || strings.TrimSpace(request.LoginDomain) != "") {
 		return SetupResult{}, Usagef("auth-type and login-domain are only available for the aTrust backend")
@@ -207,8 +210,12 @@ func applySetupOverrides(configured *config.Config, request SetupRequest) {
 }
 
 func askBackend(ctx context.Context, deps Deps, defaultBackend backend.Name) (backend.Name, error) {
+	catalog := backend.Catalog()
+	if len(catalog) == 1 {
+		return catalog[0].ID, nil
+	}
 	var options []Option
-	for _, descriptor := range backend.Catalog() {
+	for _, descriptor := range catalog {
 		options = append(options, Option{Value: string(descriptor.ID), Label: descriptor.DisplayName})
 	}
 	value, err := deps.Interaction.Select(ctx, "Protocol backend", options, string(defaultBackend))

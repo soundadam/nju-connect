@@ -57,6 +57,9 @@ func Configure(deps Deps, request ConfigureRequest) (ConfigureResult, error) {
 			return ConfigureResult{}, Usagef("select protocol backend: %w", err)
 		}
 	}
+	if backendName == backend.EasyConnect && !backend.EasyConnectEnabled {
+		return ConfigureResult{}, Usagef("select protocol backend: %w", backend.ErrEasyConnectDisabled)
+	}
 	previousBackend := configured.BackendName()
 	configured.Backend = backendName
 

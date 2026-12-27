@@ -58,7 +58,7 @@ func newSetupCommand(deps app.Deps) *cobra.Command {
 		},
 	}
 	flags := command.Flags()
-	flags.StringVar(&backendValue, "backend", string(backend.EasyConnect), "protocol backend (easyconnect or atrust)")
+	flags.StringVar(&backendValue, "backend", string(backend.DefaultName()), "protocol backend (easyconnect or atrust)")
 	flags.StringVar(&request.Server, "server", "", "campus VPN gateway host or host:port")
 	flags.StringVar(&request.Username, "username", "", "campus account")
 	flags.StringVar(&request.AuthType, "auth-type", "", "aTrust authentication type (auth/httpsOauth2 or auth/psw)")

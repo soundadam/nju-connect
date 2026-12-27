@@ -50,6 +50,12 @@ func TestConfigureSwitchesBackToEasyConnectAndClearsATrustFields(t *testing.T) {
 		SOCKSListen: "127.0.0.1:19081", AuthType: ATrustPasswordAuthType, LoginDomain: "openldap13924",
 	})
 	result, err := Configure(env.deps, ConfigureRequest{Backend: "easyconnect"})
+	if !backend.EasyConnectEnabled {
+		if !errors.Is(err, backend.ErrEasyConnectDisabled) || !IsUsage(err) {
+			t.Fatalf("Configure(easyconnect) = %v, want ErrEasyConnectDisabled usage error", err)
+		}
+		return
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

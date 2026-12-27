@@ -1,4 +1,4 @@
-//go:build darwin && liveprobe
+//go:build darwin && liveprobe && easyconnect
 
 package runtime
 

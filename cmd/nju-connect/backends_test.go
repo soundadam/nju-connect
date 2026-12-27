@@ -22,7 +22,13 @@ func TestBackendsJSONExposesSharedListenerAndCatalog(t *testing.T) {
 	if response.SchemaVersion != 1 || response.SOCKSListen != config.DefaultSOCKSListen {
 		t.Fatalf("response = %#v", response)
 	}
-	if len(response.Backends) != 2 || response.Backends[1].ID != backend.ATrust {
+	if backend.EasyConnectEnabled {
+		if len(response.Backends) != 2 || response.Backends[1].ID != backend.ATrust {
+			t.Fatalf("backends = %#v", response.Backends)
+		}
+		return
+	}
+	if len(response.Backends) != 1 || response.Backends[0].ID != backend.ATrust {
 		t.Fatalf("backends = %#v", response.Backends)
 	}
 }

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/soundadam/nju-connect/internal/app"
-	"github.com/soundadam/nju-connect/internal/backend/easyconnect/session"
 	"github.com/soundadam/nju-connect/internal/config"
 	"github.com/soundadam/nju-connect/internal/runtime"
 	"github.com/soundadam/nju-connect/internal/runtimecontrol"
@@ -24,7 +23,7 @@ import (
 func TestRuntimeStatusTrackerRecordsExactTrafficSampleTime(t *testing.T) {
 	tracker := app.NewRuntimeStatusTracker(runtime.ProfileCommunityUTLSCompat)
 	sampledAt := time.Date(2026, time.August, 4, 8, 0, 0, 123_000_000, time.UTC)
-	tracker.UpdateTraffic(nativeapp.TrafficSnapshot{
+	tracker.UpdateTraffic(runtime.TrafficSnapshot{
 		UploadBytes: 12, DownloadBytes: 34, ActiveConnections: 2, TotalConnections: 3,
 	}, sampledAt)
 
@@ -39,8 +38,8 @@ func TestRuntimeStatusTrackerRecordsExactTrafficSampleTime(t *testing.T) {
 func TestRuntimeStatusServerReportsSanitizedLiveStateAndCleansUp(t *testing.T) {
 	path := runtimecontrol.Path(t.TempDir())
 	tracker := app.NewRuntimeStatusTracker(runtime.ProfileCommunityUTLSCompat)
-	observer := app.RuntimeStatusObserver(nativeapp.ObserverFuncs{}, tracker)
-	observer.StateChanged(nativeapp.StateConnected)
+	observer := app.RuntimeStatusObserver(runtime.ObserverFuncs{}, tracker)
+	observer.StateChanged(runtime.StateConnected)
 	observer.SOCKSListening("127.0.0.1:1081")
 	observer.AccessEvidence(true)
 
@@ -108,8 +107,8 @@ func TestStatusCommandSupportsTextJSONAndStoppedState(t *testing.T) {
 	}
 
 	tracker := app.NewRuntimeStatusTracker(runtime.ProfileCommunityUTLSCompat)
-	observer := app.RuntimeStatusObserver(nativeapp.ObserverFuncs{}, tracker)
-	observer.StateChanged(nativeapp.StateReconnecting)
+	observer := app.RuntimeStatusObserver(runtime.ObserverFuncs{}, tracker)
+	observer.StateChanged(runtime.StateReconnecting)
 	server, err := runtimecontrol.Serve(runtimecontrol.Path(root), tracker.Snapshot)
 	if err != nil {
 		t.Fatal(err)
@@ -168,10 +167,7 @@ func TestConnectGuidesUserWhenRuntimeIsAlreadyActive(t *testing.T) {
 
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
-	deps.EasyConnectSession = func(nativeapp.SessionConfig) (app.NativeSession, error) {
-		t.Fatal("session factory was reached while a runtime is active")
-		return nil, nil
-	}
+	forbidEasyConnectSession(t, &deps, "session factory was reached while a runtime is active")
 	code := runConnectContext(context.Background(), deps, nil, &stdout, &stderr)
 	if code != 1 {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr.String())
@@ -186,8 +182,8 @@ func TestConnectGuidesUserWhenRuntimeIsAlreadyActive(t *testing.T) {
 func TestRuntimeStatusAcceptsATrustTCPProfile(t *testing.T) {
 	path := runtimecontrol.Path(t.TempDir())
 	tracker := app.NewRuntimeStatusTracker(runtime.ProfileATrustTCP)
-	observer := app.RuntimeStatusObserver(nativeapp.ObserverFuncs{}, tracker)
-	observer.StateChanged(nativeapp.StateConnected)
+	observer := app.RuntimeStatusObserver(runtime.ObserverFuncs{}, tracker)
+	observer.StateChanged(runtime.StateConnected)
 	observer.SOCKSListening(config.DefaultSOCKSListen)
 	observer.AccessEvidence(true)
 

@@ -13,7 +13,6 @@ import (
 
 	"github.com/soundadam/nju-connect/internal/app"
 	"github.com/soundadam/nju-connect/internal/backend"
-	"github.com/soundadam/nju-connect/internal/backend/easyconnect/session"
 	"github.com/soundadam/nju-connect/internal/runtime"
 )
 
@@ -113,22 +112,22 @@ func connectEvents(output io.Writer) app.ConnectEvents {
 	}
 }
 
-func nativeCLIObserver(output io.Writer) nativeapp.ObserverFuncs {
-	return nativeapp.ObserverFuncs{
-		OnState: func(state nativeapp.State) {
+func nativeCLIObserver(output io.Writer) runtime.ObserverFuncs {
+	return runtime.ObserverFuncs{
+		OnState: func(state runtime.State) {
 			fmt.Fprintf(output, "state: %s\n", state)
 		},
-		OnCommandFailure: func(failure nativeapp.CommandFailure) {
+		OnCommandFailure: func(failure runtime.SanitizedCommandFailure) {
 			fmt.Fprintf(output, "command: at=%s attempt=%d stage=%s\n",
 				failure.At.UTC().Format(time.RFC3339Nano), failure.Attempt, failure.Stage)
 		},
-		OnDataFailure: func(stage nativeapp.DataFailureStage) {
+		OnDataFailure: func(stage runtime.DataFailureStage) {
 			fmt.Fprintf(output, "data: stage=%s\n", stage)
 		},
 		OnSOCKSListen: func(address string) {
 			fmt.Fprintf(output, "socks: %s\n", address)
 		},
-		OnTraffic: func(snapshot nativeapp.TrafficSnapshot) {
+		OnTraffic: func(snapshot runtime.TrafficSnapshot) {
 			fmt.Fprintf(output, "traffic: upload=%s download=%s active=%d total=%d\n",
 				formatTotalBytes(snapshot.UploadBytes), formatTotalBytes(snapshot.DownloadBytes),
 				snapshot.ActiveConnections, snapshot.TotalConnections)

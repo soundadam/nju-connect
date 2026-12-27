@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 package app
 
 import (
@@ -35,11 +37,6 @@ type backgroundHandoff struct {
 	NativeProfile runtime.ProtocolProfileID       `json:"native_profile"`
 	StatusPath    string                          `json:"status_path"`
 }
-
-// BackgroundRuntimeCommand is the hidden command that runs a detached
-// EasyConnect runtime. The parent passes the handoff on fd 3 and waits for
-// one readiness byte on fd 4.
-const BackgroundRuntimeCommand = "_native-runtime"
 
 // StartBackground re-executes this binary as a detached runtime, hands it the
 // authenticated session over a private pipe, and waits until it reports that

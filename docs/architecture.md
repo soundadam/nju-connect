@@ -4,10 +4,12 @@ nju-connect is a campus VPN client built around a single Go CLI (`cmd/nju-connec
 that owns every protocol, secret, and runtime, paired with thin UI shells that
 drive the CLI over its strong contract: a native SwiftUI menu-bar app on macOS
 (`macos/`) and a `CGO_ENABLED=0` system tray and desktop control panel on
-Windows and Linux (`cmd/nju-connect-desktop`). It supports two mutually
-exclusive backends: EasyConnect (nju-connect's own implementation) and aTrust
-(through the pinned AGPL-3.0 `mythologyli/zju-connect` client). Traffic leaves
-through one numeric loopback SOCKS5 listener (`127.0.0.1:1081` by default).
+Windows and Linux (`cmd/nju-connect-desktop`). It defaults to the **aTrust**
+backend (through the pinned AGPL-3.0 `mythologyli/zju-connect` client). The
+legacy **EasyConnect** backend (including its uTLS/RSA/gVisor dataplane) is
+isolated behind the optional `-tags easyconnect` build tag (`EASYCONNECT=1`)
+and excluded from default builds. Traffic leaves through one numeric loopback
+SOCKS5 listener (`127.0.0.1:1081` by default).
 nju-connect never creates a kernel TUN, installs routes, changes DNS or
 firewall rules, or installs a persistent vendor service.
 

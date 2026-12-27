@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/soundadam/nju-connect/internal/app"
-	"github.com/soundadam/nju-connect/internal/backend/easyconnect/session"
 	"github.com/soundadam/nju-connect/internal/config"
 	"github.com/soundadam/nju-connect/internal/speedtest"
 )
@@ -21,12 +20,7 @@ func testDeps(t *testing.T, paths config.Paths) app.Deps {
 	t.Helper()
 	deps := productionDeps()
 	deps.Paths = func() (config.Paths, error) { return paths, nil }
-	deps.EasyConnectSession = func(nativeapp.SessionConfig) (app.NativeSession, error) {
-		return nil, errors.New("the test has no EasyConnect runtime")
-	}
-	deps.StartBackground = func(nativeapp.SessionConfig, string) (int, error) {
-		return 0, errors.New("the test has no background runtime")
-	}
+	stubEasyConnectTestDeps(&deps)
 	deps.Speedtest.ExternalPath = func() string { return "" }
 	deps.Speedtest.Probe = func(context.Context, speedtest.Route, string) error {
 		return errors.New("the test has no network")

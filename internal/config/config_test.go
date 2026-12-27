@@ -12,11 +12,15 @@ import (
 func TestReplaceAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "private", "config.toml")
 	want := Config{
+		Backend:           backend.DefaultName(),
 		Server:            "vpn.example.edu",
 		Username:          "student",
 		SOCKSListen:       DefaultSOCKSListen,
 		UpstreamProxy:     "socks5://127.0.0.1:1080",
 		NativeTLSInsecure: true,
+	}
+	if want.Backend == backend.ATrust {
+		want.AuthType = "auth/psw"
 	}
 	if err := Replace(path, want); err != nil {
 		t.Fatalf("Replace() error = %v", err)
@@ -45,8 +49,8 @@ func TestDefaultUsesNJUDefaultServer(t *testing.T) {
 	if configured.SOCKSListen != DefaultSOCKSListen {
 		t.Fatalf("SOCKSListen = %q, want %q", configured.SOCKSListen, DefaultSOCKSListen)
 	}
-	if configured.BackendName() != backend.EasyConnect {
-		t.Fatalf("Backend = %q, want %q", configured.BackendName(), backend.EasyConnect)
+	if configured.BackendName() != backend.DefaultName() {
+		t.Fatalf("Backend = %q, want %q", configured.BackendName(), backend.DefaultName())
 	}
 }
 

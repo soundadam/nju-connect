@@ -27,16 +27,20 @@ jobs:
           go-version-file: go.mod
       - name: gofmt
         run: make fmt-check
-      - name: go vet
+      - name: go vet (default aTrust-only)
         run: go vet ./...
       - name: go vet (windows)
         run: GOOS=windows go vet ./...
-      - name: go test -race
+      - name: go vet (with easyconnect)
+        run: go vet -tags easyconnect ./... && GOOS=windows go vet -tags easyconnect ./...
+      - name: go test -race (default aTrust-only)
         run: go test -race ./...
+      - name: go test -race (with easyconnect)
+        run: go test -tags easyconnect -race ./...
       - name: cross build
         run: make build-platforms
-      - name: packaging scripts syntax
-        run: bash -n scripts/package.sh scripts/build-deb.sh scripts/render-manifests.sh
+      - name: packaging & workspace scripts syntax
+        run: bash -n scripts/package.sh scripts/build-deb.sh scripts/render-manifests.sh scripts/desktop-workspace.sh
 
   core-macos:
     name: Core (Go, macOS)
@@ -47,9 +51,9 @@ jobs:
         with:
           go-version-file: go.mod
       - name: go vet
-        run: go vet ./...
+        run: go vet ./... && go vet -tags easyconnect ./...
       - name: go test -race
-        run: go test -race ./...
+        run: go test -race ./... && go test -tags easyconnect -race ./...
 
   macos-ui:
     name: macOS UI shell (Swift)

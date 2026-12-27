@@ -17,14 +17,12 @@ import (
 // productionDeps are the real side effects: the user's state directory and
 // its secret files, the linked aTrust core, and this process's stdin.
 func productionDeps() app.Deps {
-	return app.Deps{
+	deps := app.Deps{
 		Paths:              config.DefaultPaths,
 		PasswordStore:      openCredentialStore,
 		ATrustSessionStore: openCredentialStore,
 		ATrustCore:         atrustbackend.NewCore,
 		OAuthHelper:        app.OAuthHelperPath,
-		EasyConnectSession: app.NewEasyConnectSession,
-		StartBackground:    app.StartBackground,
 		Speedtest: app.SpeedtestDeps{
 			Asset:        speedtest.DefaultComponentAsset,
 			ExternalPath: externalSpeedtestHelperPath,
@@ -33,6 +31,8 @@ func productionDeps() app.Deps {
 		},
 		Stdin: os.Stdin,
 	}
+	configureEasyConnectDeps(&deps)
+	return deps
 }
 
 func openCredentialStore(path string) (credential.Store, error) {

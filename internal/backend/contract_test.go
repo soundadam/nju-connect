@@ -24,20 +24,32 @@ func TestParseName(t *testing.T) {
 	}
 }
 
-func TestCatalogDescribesBothBackendsWithoutProtocolState(t *testing.T) {
+func TestCatalogDescribesEnabledBackendsWithoutProtocolState(t *testing.T) {
 	t.Parallel()
 	descriptors := Catalog()
-	if len(descriptors) != 2 {
-		t.Fatalf("Catalog length = %d, want 2", len(descriptors))
+	if EasyConnectEnabled {
+		if len(descriptors) != 2 {
+			t.Fatalf("Catalog length = %d, want 2", len(descriptors))
+		}
+		if descriptors[0].ID != EasyConnect || descriptors[0].DefaultGateway != DefaultEasyConnectGateway {
+			t.Fatalf("EasyConnect descriptor = %#v", descriptors[0])
+		}
+		if descriptors[1].ID != ATrust || descriptors[1].DefaultGateway != DefaultATrustGateway {
+			t.Fatalf("aTrust descriptor = %#v", descriptors[1])
+		}
+		if descriptors[1].Authentication[0] != AuthenticationSharedPassword {
+			t.Fatalf("aTrust authentication = %#v", descriptors[1].Authentication)
+		}
+		return
 	}
-	if descriptors[0].ID != EasyConnect || descriptors[0].DefaultGateway != DefaultEasyConnectGateway {
-		t.Fatalf("EasyConnect descriptor = %#v", descriptors[0])
+	if len(descriptors) != 1 {
+		t.Fatalf("Catalog length = %d, want 1 (aTrust only when EasyConnect is disabled)", len(descriptors))
 	}
-	if descriptors[1].ID != ATrust || descriptors[1].DefaultGateway != DefaultATrustGateway {
-		t.Fatalf("aTrust descriptor = %#v", descriptors[1])
+	if descriptors[0].ID != ATrust || descriptors[0].DefaultGateway != DefaultATrustGateway {
+		t.Fatalf("aTrust descriptor = %#v", descriptors[0])
 	}
-	if descriptors[1].Authentication[0] != AuthenticationSharedPassword {
-		t.Fatalf("aTrust authentication = %#v", descriptors[1].Authentication)
+	if descriptors[0].Authentication[0] != AuthenticationSharedPassword {
+		t.Fatalf("aTrust authentication = %#v", descriptors[0].Authentication)
 	}
 }
 

@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 package nativeapp
 
 import (
@@ -5,114 +7,48 @@ import (
 	"net/netip"
 	"strconv"
 	"sync"
-	"time"
 
 	"github.com/soundadam/nju-connect/internal/runtime"
 	"github.com/soundadam/nju-connect/internal/traffic"
 )
 
-type State string
+type State = runtime.State
 
 const (
-	StateConnecting   State = "connecting"
-	StateConnected    State = "connected"
-	StateReconnecting State = "reconnecting"
+	StateConnecting   State = runtime.StateConnecting
+	StateConnected    State = runtime.StateConnected
+	StateReconnecting State = runtime.StateReconnecting
 )
 
-type CommandFailureStage string
+type CommandFailureStage = runtime.CommandFailureStage
 
 const (
-	CommandUpstreamConnectFailed        CommandFailureStage = CommandFailureStage(runtime.StageUpstreamConnectFailed)
-	CommandProtocolTLSHandshakeFailed   CommandFailureStage = CommandFailureStage(runtime.StageProtocolTLSHandshakeFailed)
-	CommandProtocolTLSCertificateFailed CommandFailureStage = CommandFailureStage(runtime.StageProtocolTLSCertificateFailed)
-	CommandProtocolPrefaceFailed        CommandFailureStage = CommandFailureStage(runtime.StageProtocolPrefaceFailed)
-	CommandSendIPWriteFailed            CommandFailureStage = CommandFailureStage(runtime.StageSendIPWriteFailed)
-	CommandSendIPReadFailed             CommandFailureStage = CommandFailureStage(runtime.StageSendIPReadFailed)
-	CommandSendIPRejected               CommandFailureStage = CommandFailureStage(runtime.StageSendIPRejected)
+	CommandUpstreamConnectFailed        CommandFailureStage = runtime.CommandUpstreamConnectFailed
+	CommandProtocolTLSHandshakeFailed   CommandFailureStage = runtime.CommandProtocolTLSHandshakeFailed
+	CommandProtocolTLSCertificateFailed CommandFailureStage = runtime.CommandProtocolTLSCertificateFailed
+	CommandProtocolPrefaceFailed        CommandFailureStage = runtime.CommandProtocolPrefaceFailed
+	CommandSendIPWriteFailed            CommandFailureStage = runtime.CommandSendIPWriteFailed
+	CommandSendIPReadFailed             CommandFailureStage = runtime.CommandSendIPReadFailed
+	CommandSendIPRejected               CommandFailureStage = runtime.CommandSendIPRejected
 )
 
-type CommandFailure struct {
-	Attempt uint64
-	Stage   CommandFailureStage
-	At      time.Time
-}
+type CommandFailure = runtime.SanitizedCommandFailure
 
-type DataFailureStage string
+type DataFailureStage = runtime.DataFailureStage
 
 const (
-	DataRXHandshakeFailed DataFailureStage = DataFailureStage(runtime.StageRXHandshakeFailed)
-	DataTXHandshakeFailed DataFailureStage = DataFailureStage(runtime.StageTXHandshakeFailed)
-	DataRXStreamClosed    DataFailureStage = DataFailureStage(runtime.StageRXStreamClosed)
-	DataRXInvalidIPv4     DataFailureStage = DataFailureStage(runtime.StageRXInvalidIPv4)
-	DataTXStreamClosed    DataFailureStage = DataFailureStage(runtime.StageTXStreamClosed)
+	DataRXHandshakeFailed DataFailureStage = runtime.DataRXHandshakeFailed
+	DataTXHandshakeFailed DataFailureStage = runtime.DataTXHandshakeFailed
+	DataRXStreamClosed    DataFailureStage = runtime.DataRXStreamClosed
+	DataRXInvalidIPv4     DataFailureStage = runtime.DataRXInvalidIPv4
+	DataTXStreamClosed    DataFailureStage = runtime.DataTXStreamClosed
 )
 
-// TrafficSnapshot is deliberately limited to application payload and SOCKS
-// connection counters. It cannot carry gateway identities or wire data.
-type TrafficSnapshot struct {
-	SessionStartedAt  time.Time
-	UploadBytes       uint64
-	DownloadBytes     uint64
-	ActiveConnections int64
-	TotalConnections  uint64
-}
+type TrafficSnapshot = runtime.TrafficSnapshot
 
-// Observer is the minimal sanitized bridge the CLI reports runtime state through.
-// Implementations must tolerate callbacks from runtime-owned goroutines.
-type Observer interface {
-	StateChanged(State)
-	CommandFailed(CommandFailure)
-	DataFailed(DataFailureStage)
-	SOCKSListening(string)
-	TrafficChanged(TrafficSnapshot)
-	AccessEvidence(bool)
-}
+type Observer = runtime.Observer
 
-// ObserverFuncs adapts optional callbacks to Observer.
-type ObserverFuncs struct {
-	OnState          func(State)
-	OnCommandFailure func(CommandFailure)
-	OnDataFailure    func(DataFailureStage)
-	OnSOCKSListen    func(string)
-	OnTraffic        func(TrafficSnapshot)
-	OnAccessEvidence func(bool)
-}
-
-func (observer ObserverFuncs) StateChanged(state State) {
-	if observer.OnState != nil {
-		observer.OnState(state)
-	}
-}
-
-func (observer ObserverFuncs) CommandFailed(failure CommandFailure) {
-	if failure.Attempt != 0 && !failure.At.IsZero() && validCommandFailureStage(failure.Stage) && observer.OnCommandFailure != nil {
-		observer.OnCommandFailure(failure)
-	}
-}
-
-func (observer ObserverFuncs) DataFailed(stage DataFailureStage) {
-	if validDataFailureStage(stage) && observer.OnDataFailure != nil {
-		observer.OnDataFailure(stage)
-	}
-}
-
-func (observer ObserverFuncs) SOCKSListening(address string) {
-	if observer.OnSOCKSListen != nil {
-		observer.OnSOCKSListen(address)
-	}
-}
-
-func (observer ObserverFuncs) TrafficChanged(snapshot TrafficSnapshot) {
-	if observer.OnTraffic != nil {
-		observer.OnTraffic(snapshot)
-	}
-}
-
-func (observer ObserverFuncs) AccessEvidence(available bool) {
-	if observer.OnAccessEvidence != nil {
-		observer.OnAccessEvidence(available)
-	}
-}
+type ObserverFuncs = runtime.ObserverFuncs
 
 type serializedObserver struct {
 	mu       sync.Mutex
@@ -219,21 +155,6 @@ func sanitizedCommandFailureStage(stage runtime.FailureStage) (CommandFailureSta
 	}
 }
 
-func validCommandFailureStage(stage CommandFailureStage) bool {
-	switch stage {
-	case CommandUpstreamConnectFailed,
-		CommandProtocolTLSHandshakeFailed,
-		CommandProtocolTLSCertificateFailed,
-		CommandProtocolPrefaceFailed,
-		CommandSendIPWriteFailed,
-		CommandSendIPReadFailed,
-		CommandSendIPRejected:
-		return true
-	default:
-		return false
-	}
-}
-
 func sanitizedDataFailureStage(stage runtime.FailureStage) (DataFailureStage, bool) {
 	switch stage {
 	case runtime.StageRXHandshakeFailed:
@@ -249,11 +170,6 @@ func sanitizedDataFailureStage(stage runtime.FailureStage) (DataFailureStage, bo
 	default:
 		return "", false
 	}
-}
-
-func validDataFailureStage(stage DataFailureStage) bool {
-	return stage == DataRXHandshakeFailed || stage == DataTXHandshakeFailed ||
-		stage == DataRXStreamClosed || stage == DataRXInvalidIPv4 || stage == DataTXStreamClosed
 }
 
 func sanitizedLoopbackAddress(address net.Addr) (string, bool) {

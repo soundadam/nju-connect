@@ -14,7 +14,13 @@ func TestBackendsCatalog(t *testing.T) {
 	if catalog.SchemaVersion != 1 || catalog.SOCKSListen != config.DefaultSOCKSListen {
 		t.Fatalf("catalog = %+v", catalog)
 	}
-	if len(catalog.Backends) != 2 || catalog.Backends[0].ID != backend.EasyConnect || catalog.Backends[1].ID != backend.ATrust {
+	if backend.EasyConnectEnabled {
+		if len(catalog.Backends) != 2 || catalog.Backends[0].ID != backend.EasyConnect || catalog.Backends[1].ID != backend.ATrust {
+			t.Fatalf("backends = %+v", catalog.Backends)
+		}
+		return
+	}
+	if len(catalog.Backends) != 1 || catalog.Backends[0].ID != backend.ATrust {
 		t.Fatalf("backends = %+v", catalog.Backends)
 	}
 }

@@ -13,7 +13,6 @@ import (
 	"os"
 
 	"github.com/soundadam/nju-connect/internal/backend/atrust"
-	"github.com/soundadam/nju-connect/internal/backend/easyconnect/session"
 	"github.com/soundadam/nju-connect/internal/config"
 	"github.com/soundadam/nju-connect/internal/credential"
 	"github.com/soundadam/nju-connect/internal/speedtest"
@@ -34,13 +33,7 @@ type Deps struct {
 	ATrustCore func() atrustbackend.Core
 	// OAuthHelper locates the bundled aTrust OAuth helper, if any.
 	OAuthHelper func() (string, bool)
-	// EasyConnectSession builds the in-process EasyConnect runtime for an
-	// authenticated session.
-	EasyConnectSession func(nativeapp.SessionConfig) (NativeSession, error)
-	// StartBackground hands an authenticated EasyConnect session to a
-	// detached runtime process whose output goes to logPath, and returns its
-	// process ID once it is connected.
-	StartBackground func(sessionConfig nativeapp.SessionConfig, logPath string) (int, error)
+	easyConnectDeps
 	// Speedtest locates and runs the campus speed-test helper.
 	Speedtest SpeedtestDeps
 	// Stdin is where the command layer reads answers and piped secrets.

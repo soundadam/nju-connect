@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 // Package core owns nju-connect's connection state transitions and decisions.
 package core
 

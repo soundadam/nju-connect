@@ -12,7 +12,6 @@ import (
 	"github.com/soundadam/nju-connect/internal/app"
 	"github.com/soundadam/nju-connect/internal/backend"
 	"github.com/soundadam/nju-connect/internal/backend/atrust"
-	"github.com/soundadam/nju-connect/internal/backend/easyconnect/session"
 	"github.com/soundadam/nju-connect/internal/config"
 )
 
@@ -99,10 +98,7 @@ func TestATrustConnectReportsLoginFailureOnce(t *testing.T) {
 func TestATrustConnectRejectsBackgroundRuntime(t *testing.T) {
 	paths, deps := useATrustTestState(t)
 	writeATrustTestConfig(t, paths, app.ATrustPasswordAuthType, "")
-	deps.StartBackground = func(nativeapp.SessionConfig, string) (int, error) {
-		t.Fatal("background starter called")
-		return 0, nil
-	}
+	forbidBackgroundStart(t, &deps, "background starter called")
 	var stdout, stderr bytes.Buffer
 	code := runConnectContext(context.Background(), deps, []string{"--background"}, &stdout, &stderr)
 	if code != 2 || !strings.Contains(stderr.String(), `--background is EasyConnect only; run "nju-connect connect" in the foreground for aTrust`) {
@@ -136,7 +132,7 @@ func TestSetupATrustRecordsDiscoveredMethod(t *testing.T) {
 func TestSetupRejectsATrustFlagsForEasyConnect(t *testing.T) {
 	_, deps := useATrustTestState(t)
 	var stdout, stderr bytes.Buffer
-	if code := run(deps, []string{"setup", "--auth-type", app.ATrustPasswordAuthType}, &stdout, &stderr); code != 2 {
+	if code := run(deps, []string{"setup", "--backend", "easyconnect", "--auth-type", app.ATrustPasswordAuthType}, &stdout, &stderr); code != 2 {
 		t.Fatalf("exit=%d stderr=%q", code, stderr.String())
 	}
 }

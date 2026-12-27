@@ -43,6 +43,9 @@ func (env *testEnv) answer(content string, passwordFromStdin bool) *strings.Buil
 }
 
 func TestSetupEasyConnectAsksForMissingValues(t *testing.T) {
+	if !backend.EasyConnectEnabled {
+		t.Skip("EasyConnect backend disabled in this build")
+	}
 	t.Parallel()
 	env := newTestEnv(t)
 	output := env.answer("\nstudent\nsynthetic-password\n", true)
@@ -147,7 +150,12 @@ func TestSetupFailures(t *testing.T) {
 		{name: "unknown backend", request: SetupRequest{Backend: "openvpn"}, usage: true,
 			message: "select protocol backend: unsupported protocol backend"},
 		{name: "aTrust flags on EasyConnect", request: SetupRequest{Backend: "easyconnect", AuthType: ATrustPasswordAuthType}, usage: true,
-			message: "auth-type and login-domain are only available for the aTrust backend"},
+			message: func() string {
+				if backend.EasyConnectEnabled {
+					return "auth-type and login-domain are only available for the aTrust backend"
+				}
+				return "select protocol backend: " + backend.ErrEasyConnectDisabled.Error()
+			}()},
 		{name: "bad aTrust gateway", request: SetupRequest{Backend: "atrust", Server: "vpn.example.edu:https"}, usage: true,
 			message: "parse aTrust gateway: invalid port"},
 		{name: "discovery failure", request: SetupRequest{Backend: "atrust", Server: "vpn.nju.edu.cn"}, discErr: discoveryFailure,
@@ -172,9 +180,10 @@ func TestSetupFailures(t *testing.T) {
 func TestSetupEmptyPasswordWritesNothing(t *testing.T) {
 	t.Parallel()
 	env := newTestEnv(t)
+	env.withDiscovery(njuMethods, nil)
 	env.answer("\n", true)
 	_, err := Setup(context.Background(), env.deps, SetupRequest{
-		Backend: "easyconnect", Server: "vpn.example.edu", Username: "student",
+		Backend: string(backend.DefaultName()), Server: "vpn.example.edu", Username: "student",
 		PasswordSupplied: true,
 	})
 	if !errors.Is(err, credential.ErrEmptyCredential) || err.Error() != "setup failed: read password: credential is empty" {
@@ -200,16 +209,21 @@ func TestSaveRequiresReaderAndStoreForPasswordProfiles(t *testing.T) {
 func TestSetupKeepsSavedSettingsThatTheRequestLeavesOut(t *testing.T) {
 	t.Parallel()
 	env := newTestEnv(t)
+	env.withDiscovery(njuMethods, nil)
 	saved := config.Config{
-		Backend: backend.EasyConnect, Server: "vpn.example.edu", Username: "student",
+		Backend: backend.DefaultName(), Server: "vpn.example.edu", Username: "student",
 		SOCKSListen: "127.0.0.1:1090", UpstreamProxy: "socks5://127.0.0.1:7890",
 		TLSInsecure: true, NativeTLSInsecure: true,
+	}
+	if saved.Backend == backend.ATrust {
+		saved.AuthType = ATrustPasswordAuthType
+		saved.LoginDomain = "ldap-domain"
 	}
 	env.writeConfig(saved)
 	env.answer("new-password\n", true)
 	// The macOS app re-runs setup this way to replace the password.
 	if _, err := Setup(context.Background(), env.deps, SetupRequest{
-		Backend: "easyconnect", Server: "vpn.example.edu", Username: "student", PasswordSupplied: true,
+		Backend: string(saved.Backend), Server: "vpn.example.edu", Username: "student", PasswordSupplied: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +237,7 @@ func TestSetupKeepsSavedSettingsThatTheRequestLeavesOut(t *testing.T) {
 	listen, proxy, insecure := "127.0.0.1:1100", "", false
 	env.answer("newer-password\n", true)
 	if _, err := Setup(context.Background(), env.deps, SetupRequest{
-		Backend: "easyconnect", Server: "vpn.example.edu", Username: "student", PasswordSupplied: true,
+		Backend: string(saved.Backend), Server: "vpn.example.edu", Username: "student", PasswordSupplied: true,
 		SOCKSListen: &listen, UpstreamProxy: &proxy, TLSInsecure: &insecure,
 	}); err != nil {
 		t.Fatal(err)
@@ -238,13 +252,18 @@ func TestSetupKeepsSavedSettingsThatTheRequestLeavesOut(t *testing.T) {
 func TestSetupStoresThePasswordBeforeTheConfiguration(t *testing.T) {
 	t.Parallel()
 	env := newTestEnv(t)
-	saved := config.Config{Backend: backend.EasyConnect, Server: "vpn.example.edu", Username: "student", SOCKSListen: config.DefaultSOCKSListen}
+	env.withDiscovery(njuMethods, nil)
+	saved := config.Config{Backend: backend.DefaultName(), Server: "vpn.example.edu", Username: "student", SOCKSListen: config.DefaultSOCKSListen}
+	if saved.Backend == backend.ATrust {
+		saved.AuthType = ATrustPasswordAuthType
+		saved.LoginDomain = "ldap-domain"
+	}
 	env.writeConfig(saved)
 	failure := errors.New("disk full")
 	env.deps.PasswordStore = func(string) (credential.Store, error) { return failingStore{err: failure}, nil }
 	env.answer("new-password\n", true)
 	_, err := Setup(context.Background(), env.deps, SetupRequest{
-		Backend: "easyconnect", Server: "vpn.other.edu", Username: "other", PasswordSupplied: true,
+		Backend: string(saved.Backend), Server: "vpn.other.edu", Username: "other", PasswordSupplied: true,
 	})
 	if !errors.Is(err, failure) {
 		t.Fatalf("err = %v", err)
@@ -297,6 +316,38 @@ func TestGuidedSetupAsksForEveryChoice(t *testing.T) {
 	t.Parallel()
 	env := newTestEnv(t)
 	env.withDiscovery(njuMethods, nil)
+	if !backend.EasyConnectEnabled {
+		// Single-backend (aTrust-only) build skips the protocol backend selector.
+		output := env.answer("\n\n", false)
+		result, err := Setup(context.Background(), env.deps, SetupRequest{Guided: true})
+		if err != nil || result.Credential != CredentialBrowserOAuth {
+			t.Fatalf("result=%+v err=%v", result, err)
+		}
+		wantPrompts := "Gateway [vpn.nju.edu.cn]: " +
+			"  1) Browser sign-in (OAuth) — Unified identity\n  2) Account and password — Account password\n" +
+			"Sign-in method [auth/httpsOauth2]: "
+		if output.String() != wantPrompts {
+			t.Fatalf("prompts = %q", output.String())
+		}
+		output = env.answer("\n2\nstudent\nsynthetic-password\n", true)
+		if result, err = Setup(context.Background(), env.deps, SetupRequest{Guided: true}); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(output.String(), "Account: ") {
+			t.Fatalf("prompts = %q", output.String())
+		}
+		if secret, err := env.secret(env.paths.Credential); err != nil || secret != "synthetic-password" {
+			t.Fatalf("password = %q, err = %v", secret, err)
+		}
+		output = env.answer("\n\n\ny\n", false)
+		if _, err = Setup(context.Background(), env.deps, SetupRequest{Guided: true}); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output.String(), "Keep the saved VPN password?") {
+			t.Fatalf("prompts = %q", output.String())
+		}
+		return
+	}
 	// Backend 2 (aTrust), default gateway, default sign-in method (OAuth).
 	output := env.answer("2\n\n\n", false)
 	result, err := Setup(context.Background(), env.deps, SetupRequest{Guided: true})

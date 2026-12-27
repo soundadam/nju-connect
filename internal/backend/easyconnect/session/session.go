@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 // Package nativeapp connects an authenticated gateway boundary to the native
 // userspace runtime. It deliberately owns no credentials or authentication
 // retry policy.

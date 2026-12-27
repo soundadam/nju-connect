@@ -4,7 +4,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/soundadam/nju-connect/internal/backend/easyconnect/session"
 	"github.com/soundadam/nju-connect/internal/runtime"
 	"github.com/soundadam/nju-connect/internal/runtimecontrol"
 	"github.com/soundadam/nju-connect/internal/traffic"
@@ -24,7 +23,7 @@ func NewRuntimeStatusTracker(profile runtime.ProtocolProfileID) *RuntimeStatusTr
 	return &RuntimeStatusTracker{snapshot: runtimecontrol.Snapshot{
 		SchemaVersion:  runtimecontrol.SchemaVersion,
 		Running:        true,
-		State:          string(nativeapp.StateConnecting),
+		State:          string(runtime.StateConnecting),
 		StartedAt:      &startedAt,
 		Profile:        profile,
 		AccessEvidence: "unknown",
@@ -38,8 +37,8 @@ func (tracker *RuntimeStatusTracker) Snapshot() runtimecontrol.Snapshot {
 	return tracker.snapshot
 }
 
-// UpdateTraffic records the EasyConnect runtime's counters.
-func (tracker *RuntimeStatusTracker) UpdateTraffic(snapshot nativeapp.TrafficSnapshot, sampledAt time.Time) {
+// UpdateTraffic records the runtime's counters.
+func (tracker *RuntimeStatusTracker) UpdateTraffic(snapshot runtime.TrafficSnapshot, sampledAt time.Time) {
 	tracker.UpdateIngressTraffic(traffic.Snapshot{
 		SessionStartedAt:  snapshot.SessionStartedAt,
 		UploadBytes:       snapshot.UploadBytes,
@@ -68,21 +67,21 @@ func (tracker *RuntimeStatusTracker) UpdateIngressTraffic(snapshot traffic.Snaps
 
 // RuntimeStatusObserver records runtime events in tracker and forwards them
 // to base.
-func RuntimeStatusObserver(base nativeapp.ObserverFuncs, tracker *RuntimeStatusTracker) nativeapp.ObserverFuncs {
-	return nativeapp.ObserverFuncs{
-		OnState: func(state nativeapp.State) {
+func RuntimeStatusObserver(base runtime.ObserverFuncs, tracker *RuntimeStatusTracker) runtime.ObserverFuncs {
+	return runtime.ObserverFuncs{
+		OnState: func(state runtime.State) {
 			tracker.mu.Lock()
 			tracker.snapshot.State = string(state)
 			tracker.mu.Unlock()
 			base.StateChanged(state)
 		},
-		OnCommandFailure: func(failure nativeapp.CommandFailure) {
+		OnCommandFailure: func(failure runtime.SanitizedCommandFailure) {
 			tracker.mu.Lock()
 			tracker.snapshot.LastCommandFailure = string(failure.Stage)
 			tracker.mu.Unlock()
 			base.CommandFailed(failure)
 		},
-		OnDataFailure: func(stage nativeapp.DataFailureStage) {
+		OnDataFailure: func(stage runtime.DataFailureStage) {
 			tracker.mu.Lock()
 			tracker.snapshot.LastDataFailure = string(stage)
 			tracker.mu.Unlock()
@@ -94,7 +93,7 @@ func RuntimeStatusObserver(base nativeapp.ObserverFuncs, tracker *RuntimeStatusT
 			tracker.mu.Unlock()
 			base.SOCKSListening(address)
 		},
-		OnTraffic: func(snapshot nativeapp.TrafficSnapshot) {
+		OnTraffic: func(snapshot runtime.TrafficSnapshot) {
 			tracker.UpdateTraffic(snapshot, time.Now())
 			base.TrafficChanged(snapshot)
 		},

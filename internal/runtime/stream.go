@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 package runtime
 
 import (
@@ -272,14 +274,4 @@ func checksum(data []byte) uint16 {
 		sum = sum&0xffff + sum>>16
 	}
 	return ^uint16(sum)
-}
-
-func closeOnCancel(ctx context.Context, connection io.Closer) <-chan struct{} {
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		<-ctx.Done()
-		_ = connection.Close()
-	}()
-	return done
 }

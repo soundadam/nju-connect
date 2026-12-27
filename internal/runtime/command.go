@@ -1,3 +1,5 @@
+//go:build easyconnect
+
 package runtime
 
 import (
@@ -5,7 +7,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/netip"
 	"time"
@@ -256,18 +257,4 @@ func (supervisor *CommandSupervisor) heartbeat(ctx context.Context, connection n
 			return err
 		}
 	}
-}
-
-func writeFull(writer io.Writer, data []byte) error {
-	for len(data) > 0 {
-		written, err := writer.Write(data)
-		if err != nil {
-			return err
-		}
-		if written == 0 {
-			return io.ErrUnexpectedEOF
-		}
-		data = data[written:]
-	}
-	return nil
 }

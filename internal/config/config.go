@@ -40,6 +40,14 @@ type Config struct {
 }
 
 func Default() Config {
+	if !backend.EasyConnectEnabled {
+		return Config{
+			Backend:     backend.ATrust,
+			Server:      DefaultATrustServer,
+			SOCKSListen: DefaultSOCKSListen,
+			AuthType:    "auth/psw",
+		}
+	}
 	return Config{Backend: backend.EasyConnect, Server: DefaultServer, SOCKSListen: DefaultSOCKSListen}
 }
 
