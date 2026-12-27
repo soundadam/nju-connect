@@ -38,6 +38,12 @@ struct PanelSectionTitle<Trailing: View>: View {
     }
 }
 
+extension PanelSectionTitle where Trailing == EmptyView {
+    init(_ title: String) {
+        self.init(title: title) { EmptyView() }
+    }
+}
+
 extension PanelSectionTitle where Trailing == AnyView {
     init(_ title: String, caption: String) {
         self.init(title: title) {
@@ -56,7 +62,7 @@ extension PanelSectionTitle where Trailing == AnyView {
 struct PanelChart: View {
     let series: [MetricSparklineSeries]
     var height: CGFloat = 42
-    var placeholder = "No samples yet"
+    var placeholder = "暂无数据"
 
     var body: some View {
         ZStack {

@@ -95,13 +95,13 @@ struct VPNContextRows: View {
 
     private var setupRow: some View {
         VStack(alignment: .leading, spacing: 7) {
-            TextField("NJU account", text: $schoolAccount)
+            TextField("学号/工号", text: $schoolAccount)
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
                 .focused($setupFieldFocused, equals: .schoolAccount)
                 .onSubmit { setupFieldFocused = .vpnPassword }
 
-            SecureField("NJU password", text: $vpnPassword)
+            SecureField("密码", text: $vpnPassword)
                 .textFieldStyle(.roundedBorder)
                 .controlSize(.small)
                 .focused($setupFieldFocused, equals: .vpnPassword)
@@ -118,23 +118,22 @@ struct VPNContextRows: View {
                 Spacer(minLength: 4)
 
                 if model.canForgetSession {
-                    Button("Forget session") {
+                    Button("清除会话") {
                         model.forgetSavedSession()
                     }
                     .controlSize(.small)
                     .disabled(model.isPerformingAction)
-                    .help("Forget the saved aTrust session and browser sign-in; the password is kept.")
                 }
 
                 if model.isReconfiguringCredentials {
-                    Button("Cancel") {
+                    Button("取消") {
                         model.cancelCredentialRecovery()
                     }
                     .controlSize(.small)
                     .disabled(model.isPerformingAction)
                 }
 
-                Button("Save & Connect", action: submitSetup)
+                Button("保存并连接", action: submitSetup)
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .controlSize(.small)
@@ -150,9 +149,6 @@ struct VPNContextRows: View {
         .onAppear {
             setupFieldFocused = .schoolAccount
         }
-        .help(
-            "The account is saved in nju-connect's settings; the long-lived password is saved by the CLI in an owner-only file and shared by both backends. Verification codes are never saved."
-        )
     }
 
     private var authenticationRow: some View {
@@ -163,7 +159,7 @@ struct VPNContextRows: View {
                 .focused($codeFieldFocused)
                 .onSubmit(submitCode)
 
-            Button("Submit", action: submitCode)
+            Button("提交", action: submitCode)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(oneTimeCode.isEmpty || model.isPerformingAction)
@@ -173,9 +169,6 @@ struct VPNContextRows: View {
         .onAppear {
             codeFieldFocused = true
         }
-        .help(
-            "The code is sent once through a private local socket and is never saved."
-        )
     }
 
     private var retryRow: some View {
@@ -224,12 +217,12 @@ struct VPNContextRows: View {
     private func submitSetup() {
         let account = schoolAccount.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !account.isEmpty, !account.contains("\n"), !account.contains("\r") else {
-            setupValidationMessage = "Enter a valid school account."
+            setupValidationMessage = "请输入有效学号或工号。"
             setupFieldFocused = .schoolAccount
             return
         }
         guard !vpnPassword.isEmpty else {
-            setupValidationMessage = "Enter the VPN password."
+            setupValidationMessage = "请输入密码。"
             setupFieldFocused = .vpnPassword
             return
         }

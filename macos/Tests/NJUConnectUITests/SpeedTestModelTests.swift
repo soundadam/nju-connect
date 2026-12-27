@@ -140,12 +140,12 @@ final class SpeedTestModelTests: XCTestCase {
             configured: true, running: false, state: "stopped", socksListen: "", traffic: nil
         )
         let model = DesignModel(controller: controller)
-        XCTAssertEqual(model.backend, .easyConnect)
-
-        model.activateBackend(.aTrust)
-
-        XCTAssertEqual(controller.connectedBackends, [.aTrust])
         XCTAssertEqual(model.backend, .aTrust)
+
+        model.activateBackend(.easyConnect)
+
+        XCTAssertEqual(controller.connectedBackends, [.easyConnect])
+        XCTAssertEqual(model.backend, .easyConnect)
         XCTAssertEqual(model.gatewayServer, "vpn.nju.edu.cn")
         XCTAssertEqual(model.scenario, .connected)
         XCTAssertEqual(model.socksPort, "1081")
@@ -181,7 +181,7 @@ final class SpeedTestModelTests: XCTestCase {
 
         XCTAssertEqual(model.backend, .aTrust)
         XCTAssertEqual(model.scenario, .connected)
-        XCTAssertEqual(model.statusTitle, "aTrust · Connected")
+        XCTAssertEqual(model.statusTitle, "aTrust · 已连接")
     }
 
     @MainActor
@@ -227,17 +227,17 @@ final class SpeedTestModelTests: XCTestCase {
         model.forgetSavedSession()
 
         XCTAssertEqual(controller.forgetSessionCalls, 1)
-        XCTAssertEqual(model.actionMessage, "Saved aTrust session forgotten. The next connection signs in again.")
+        XCTAssertEqual(model.actionMessage, "已清除保存的 aTrust 会话，下次将重新登录。")
         XCTAssertFalse(model.isPerformingAction)
     }
 
     @MainActor
     func testCredentialFailureUsesOneCompactResetRow() {
         let model = DesignModel(scenario: .credentialRejected)
-        XCTAssertEqual(model.statusTitle, "Authentication failed")
+        XCTAssertEqual(model.statusTitle, "认证失败")
         XCTAssertEqual(model.statusDetail, "")
-        XCTAssertEqual(model.retryDetail, "Gateway rejected the account or password.")
-        XCTAssertEqual(model.retryTitle, "Reset")
+        XCTAssertEqual(model.retryDetail, "账号或密码被网关拒绝。")
+        XCTAssertEqual(model.retryTitle, "修改密码")
     }
 
     @MainActor

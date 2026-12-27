@@ -12,15 +12,15 @@ func TestTrayStatusText(t *testing.T) {
 		scenario Scenario
 		want     string
 	}{
-		{ScenarioSetup, "Not set up"},
-		{ScenarioStopped, "Off"},
-		{ScenarioConnecting, "aTrust · Connecting"},
-		{ScenarioWaitingMFA, "aTrust · Verify"},
-		{ScenarioWaitingOAuth, "aTrust · Verify"},
-		{ScenarioConnected, "aTrust · Connected"},
-		{ScenarioReconnecting, "aTrust · Reconnecting"},
-		{ScenarioCredentialRejected, "aTrust · Auth failed"},
-		{ScenarioTransportFailed, "aTrust · Disconnected"},
+		{ScenarioSetup, "未配置"},
+		{ScenarioStopped, "未连接"},
+		{ScenarioConnecting, "aTrust · 连接中"},
+		{ScenarioWaitingMFA, "aTrust · 待验证"},
+		{ScenarioWaitingOAuth, "aTrust · 待验证"},
+		{ScenarioConnected, "aTrust · 已连接"},
+		{ScenarioReconnecting, "aTrust · 重连中"},
+		{ScenarioCredentialRejected, "aTrust · 认证失败"},
+		{ScenarioTransportFailed, "aTrust · 已断开"},
 	} {
 		snap := PanelSnapshot{
 			Scenario:    tc.scenario,
@@ -39,8 +39,8 @@ func TestTrayStatusText(t *testing.T) {
 			t.Errorf("%s: tooltip = %q, want %q", tc.scenario, got, wantTip)
 		}
 	}
-	if got := trayStatusText(PanelSnapshot{}); got != "Off" {
-		t.Errorf("zero snapshot = %q, want Off", got)
+	if got := trayStatusText(PanelSnapshot{}); got != "未连接" {
+		t.Errorf("zero snapshot = %q, want 未连接", got)
 	}
 }
 
@@ -79,7 +79,7 @@ func TestSNIMenuFollowsCatalog(t *testing.T) {
 		if got := has("EasyConnect"); got != tc.want {
 			t.Errorf("%s: EasyConnect listed = %v, want %v", tc.name, got, tc.want)
 		}
-		for _, label := range []string{"Off", "Open", "Disconnect", "Quit"} {
+		for _, label := range []string{"未连接", "打开面板", "断开连接", "退出"} {
 			if !has(label) {
 				t.Errorf("%s: menu lacks %q", tc.name, label)
 			}

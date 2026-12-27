@@ -15,14 +15,14 @@ enum DesignScenario: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .setup: return "Setup"
-        case .stopped: return "Disconnected"
-        case .connecting: return "Connecting"
-        case .waitingMFA: return "Verification"
-        case .connected: return "Connected"
-        case .reconnecting: return "Reconnecting"
-        case .credentialRejected: return "Authentication failed"
-        case .transportFailed: return "Transport failed"
+        case .setup: return "未配置"
+        case .stopped: return "未连接"
+        case .connecting: return "连接中"
+        case .waitingMFA: return "待验证"
+        case .connected: return "已连接"
+        case .reconnecting: return "重连中"
+        case .credentialRejected: return "认证失败"
+        case .transportFailed: return "已断开"
         }
     }
 }
@@ -50,7 +50,7 @@ struct TrafficRates {
 
 @MainActor
 final class DesignModel: ObservableObject {
-    static let unexpectedDisconnectDetail = "Session disconnected unexpectedly."
+    static let unexpectedDisconnectDetail = "连接意外中断。"
     private static let maximumTrafficRateSamples = 30
     private let gatewayOverride: String?
     private let controller: NJUConnectControlling?
@@ -103,7 +103,7 @@ final class DesignModel: ObservableObject {
     init(
         scenario: DesignScenario = .connected,
         gatewayServer: String? = nil,
-        backend: NJUConnectBackend = .easyConnect,
+        backend: NJUConnectBackend = .aTrust,
         controller: NJUConnectControlling? = nil
     ) {
         self.scenario = scenario
@@ -121,7 +121,16 @@ final class DesignModel: ObservableObject {
                 self?.handleUnexpectedDisconnect(error)
             }
             controller.loadBackendCatalog { [weak self] catalog in
-                self?.backendCatalog = catalog
+                guard let self else { return }
+                self.backendCatalog = catalog
+                if let catalog,
+                   !self.isServiceEnabled,
+                   !catalog.backends.isEmpty,
+                   catalog.descriptor(for: self.backend) == nil,
+                   let first = catalog.backends.first?.id
+                {
+                    self.backend = first
+                }
             }
             refreshRuntimeStatus()
             startPolling()
@@ -155,42 +164,48 @@ final class DesignModel: ObservableObject {
         }
     }
 
+    /// Backends offered in the segmented control: follows the CLI catalog when
+    /// loaded (so an aTrust-only build hides EasyConnect), and preserves the
+    /// currently active backend if a runtime started externally.
+    var availableBackends: [NJUConnectBackend] {
+        var list = backendCatalog?.backends.map(\.id) ?? [.aTrust]
+        if list.isEmpty {
+            list = [.aTrust]
+        }
+        if isServiceEnabled, !list.contains(backend) {
+            list.append(backend)
+        }
+        return list
+    }
+
     var statusTitle: String {
         if isReconfiguringCredentials {
-            return "Reset credentials"
+            return "修改账号密码"
         }
         switch scenario {
-        case .setup: return "Setup required"
-        case .stopped: return "Disconnected"
-        case .connecting: return "\(backend.title) · Connecting…"
-        case .waitingMFA: return "Waiting for verification code"
-        case .connected: return "\(backend.title) · Connected"
-        case .reconnecting: return "\(backend.title) · Reconnecting…"
-        case .credentialRejected: return "Authentication failed"
+        case .setup: return "未配置"
+        case .stopped: return "未连接"
+        case .connecting: return "\(backend.title) · 连接中…"
+        case .waitingMFA: return "等待验证码"
+        case .connected: return "\(backend.title) · 已连接"
+        case .reconnecting: return "\(backend.title) · 重连中…"
+        case .credentialRejected: return "认证失败"
         case .transportFailed:
-            return didDisconnectUnexpectedly ? "Session disconnected" : "VPN transport failed"
+            return didDisconnectUnexpectedly ? "连接中断" : "连接失败"
         }
     }
 
     var statusDetail: String {
         if isReconfiguringCredentials {
-            return "Saving will start a new sign-in."
+            return ""
         }
         switch scenario {
-        case .setup:
-            return "Enter the NJU account and password shared by both backends. A verification code may be requested next."
-        case .stopped, .connected, .credentialRejected:
+        case .setup, .stopped, .connected, .credentialRejected, .connecting, .waitingMFA:
             return ""
-        case .connecting:
-            return "Opening the \(backend.title) data stream and local proxy."
-        case .waitingMFA:
-            return "The verification code is not saved or logged."
         case .reconnecting:
-            return "Restoring the VPN session. Sign-in will restart if recovery takes over two minutes."
+            return "正在恢复连接…"
         case .transportFailed:
-            return didDisconnectUnexpectedly
-                ? ""
-                : "The proxy or VPN transport failed. Fix the issue and retry."
+            return ""
         }
     }
 
@@ -215,12 +230,11 @@ final class DesignModel: ObservableObject {
     }
 
     var authenticationPlaceholder: String {
-        "Verification code"
+        "短信验证码"
     }
 
     var serviceControlNotice: String? {
-        guard scenario == .stopped, !isReconfiguringCredentials else { return nil }
-        return "Choose EasyConnect or aTrust to connect."
+        nil
     }
 
     var canControlService: Bool {
@@ -275,19 +289,19 @@ final class DesignModel: ObservableObject {
     }
 
     var retryTitle: String {
-        scenario == .credentialRejected ? "Reset" : "Retry"
+        scenario == .credentialRejected ? "修改密码" : "重新连接"
     }
 
     var retryDetail: String {
         switch scenario {
         case .credentialRejected:
             return didSessionExpire
-                ? "Saved session expired. Sign in again."
-                : "Gateway rejected the account or password."
+                ? "会话已过期，请重新登录。"
+                : "账号或密码被网关拒绝。"
         default:
             return didDisconnectUnexpectedly
                 ? Self.unexpectedDisconnectDetail
-                : "Reconnect after fixing the issue."
+                : "连接失败，请重试。"
         }
     }
 
@@ -321,7 +335,7 @@ final class DesignModel: ObservableObject {
         pendingBackendStart = true
         isPerformingAction = true
         scenario = .connecting
-        actionMessage = "Switching to \(selection.title)…"
+        actionMessage = "正在切换到 \(selection.title)…"
         controller.disconnect { [weak self] result in
             guard let self else { return }
             guard self.pendingBackendStart else { return }
@@ -331,7 +345,7 @@ final class DesignModel: ObservableObject {
                 self.clearRuntimeTraffic()
                 self.isServiceEnabled = true
                 self.scenario = .connecting
-                self.actionMessage = "Starting \(selection.title)…"
+                self.actionMessage = "正在启动 \(selection.title)…"
                 self.startConnection(using: controller)
             case .failure(let error):
                 self.isPerformingAction = false
@@ -349,18 +363,18 @@ final class DesignModel: ObservableObject {
         guard let controller else {
             scenario = enabled ? .connecting : .stopped
             actionMessage = enabled
-                ? "Starting service…"
-                : "Stopping service…"
+                ? "正在连接…"
+                : "正在断开…"
             return
         }
         isPerformingAction = true
         if enabled {
             clearRuntimeTraffic()
             scenario = .connecting
-            actionMessage = "Starting service…"
+            actionMessage = "正在连接…"
             startConnection(using: controller)
         } else {
-            actionMessage = "Stopping service…"
+            actionMessage = "正在断开…"
             controller.disconnect { [weak self] result in
                 guard let self else { return }
                 self.isPerformingAction = false
@@ -380,11 +394,11 @@ final class DesignModel: ObservableObject {
     func submitAuthenticationCode(_ code: String) {
         guard !code.isEmpty, canSubmitAuthenticationCode else { return }
         guard controller?.submitVerificationCode(code) ?? true else {
-            actionMessage = "No active verification request."
+            actionMessage = "当前没有待提交的验证请求。"
             return
         }
         scenario = .connecting
-        actionMessage = "Code submitted. Waiting for the gateway."
+        actionMessage = "验证码已提交，等待网关响应…"
     }
 
     func completeSetup(schoolAccount: String, vpnPassword: String) {
@@ -393,14 +407,14 @@ final class DesignModel: ObservableObject {
             isReconfiguringCredentials = false
             isServiceEnabled = true
             scenario = .connecting
-            actionMessage = "Credentials saved. Starting connection."
+            actionMessage = "已保存，正在连接…"
             return
         }
         isPerformingAction = true
         isReconfiguringCredentials = false
         clearRuntimeTraffic()
         scenario = .connecting
-        actionMessage = "Saving credentials…"
+        actionMessage = "正在保存配置…"
         controller.saveConfiguration(
             backend: backend,
             server: gatewayServer,
@@ -411,7 +425,7 @@ final class DesignModel: ObservableObject {
             switch result {
             case .success:
                 self.isServiceEnabled = true
-                self.actionMessage = "Credentials saved. Starting connection."
+                self.actionMessage = "已保存，正在连接…"
                 self.startConnection(using: controller)
             case .failure(let error):
                 self.isPerformingAction = false
@@ -442,7 +456,7 @@ final class DesignModel: ObservableObject {
             self.isPerformingAction = false
             switch result {
             case .success:
-                self.actionMessage = "Saved aTrust session forgotten. The next connection signs in again."
+                self.actionMessage = "已清除保存的 aTrust 会话，下次将重新登录。"
             case .failure(let error):
                 self.actionMessage = error.localizedDescription
             }
@@ -459,7 +473,7 @@ final class DesignModel: ObservableObject {
         clearRuntimeTraffic()
         scenario = .connecting
         isServiceEnabled = true
-        actionMessage = "Reconnecting…"
+        actionMessage = "正在重连…"
         if let controller {
             isPerformingAction = true
             startConnection(using: controller)
@@ -537,14 +551,14 @@ final class DesignModel: ObservableObject {
             verificationRequested: { [weak self] in
                 guard let self else { return }
                 self.scenario = .waitingMFA
-                self.actionMessage = "Enter the verification code from the gateway."
+                self.actionMessage = "请输入网关发送的验证码。"
             },
             completion: { [weak self] result in
                 guard let self else { return }
                 self.isPerformingAction = false
                 switch result {
                 case .success:
-                    self.actionMessage = "Connected"
+                    self.actionMessage = "已连接"
                     self.refreshRuntimeStatus()
                 case .failure(let error):
                     self.isServiceEnabled = false

@@ -5,33 +5,32 @@ struct TrafficRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            PanelSectionTitle("Live traffic", caption: "Last 30 s")
+            PanelSectionTitle("实时流量")
 
             PanelChart(
                 series: [
                     MetricSparklineSeries(id: "download", samples: model.downloadRateSamples, color: .brand, filled: true),
                     MetricSparklineSeries(id: "upload", samples: model.uploadRateSamples, color: .secondary),
                 ],
-                placeholder: "Sampling live traffic…"
+                placeholder: "采样中…"
             )
 
             HStack(alignment: .top, spacing: 8) {
                 PanelStat(
-                    label: "Download",
+                    label: "下行",
                     value: formatRate(model.rates.downloadBytesPerSecond),
                     tint: .brand,
-                    detail: "\(formatBytes(model.downloadBytes)) total"
+                    detail: formatBytes(model.downloadBytes)
                 )
                 PanelStat(
-                    label: "Upload",
+                    label: "上行",
                     value: formatRate(model.rates.uploadBytesPerSecond),
                     tint: .secondary,
-                    detail: "\(formatBytes(model.uploadBytes)) total"
+                    detail: formatBytes(model.uploadBytes)
                 )
                 PanelStat(
-                    label: "Connections",
-                    value: "\(model.activeConnections)",
-                    detail: "active"
+                    label: "连接数",
+                    value: "\(model.activeConnections)"
                 )
             }
         }

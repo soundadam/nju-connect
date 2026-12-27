@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-//go:embed web/index.html web/tokens.css web/app.css web/app.js
+//go:embed web/index.html web/tokens.css web/app.css web/app.js web/favicon.svg
 var embeddedWebFS embed.FS
 
 const (
@@ -114,6 +114,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 	mux.HandleFunc("/healthz", s.handleHealthz)
 	mux.HandleFunc("/proxy.pac", s.handlePAC)
 	mux.HandleFunc("/nju-campus.pac", s.handlePACDownload)
+	mux.HandleFunc("/favicon.svg", s.handleAsset("web/favicon.svg", "image/svg+xml; charset=utf-8"))
 	mux.HandleFunc("/favicon.png", s.handleFavicon)
 	mux.HandleFunc("/launch", s.handleLaunch)
 	mux.HandleFunc("/", s.handleIndex)

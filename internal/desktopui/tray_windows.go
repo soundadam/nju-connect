@@ -474,7 +474,7 @@ func (t *winTrayRuntime) showContextMenu(hwnd windows.Handle) {
 	t.mu.Unlock()
 
 	appendWinMenuItem(hMenu, mfString|mfDisabled|mfGrayed, 0, trayStatusText(snap))
-	appendWinMenuItem(hMenu, mfString, menuCmdOpenPanel, "Open")
+	appendWinMenuItem(hMenu, mfString, menuCmdOpenPanel, "打开面板")
 	_, _, _ = procSetMenuDefaultItem.Call(uintptr(hMenu), menuCmdOpenPanel, 0)
 
 	appendWinMenuItem(hMenu, mfSeparator, 0, "")
@@ -488,18 +488,17 @@ func (t *winTrayRuntime) showContextMenu(hwnd windows.Handle) {
 	if !snap.ServiceEnabled {
 		discFlags |= mfDisabled | mfGrayed
 	}
-	appendWinMenuItem(hMenu, discFlags, menuCmdDisconnect, "Disconnect")
+	appendWinMenuItem(hMenu, discFlags, menuCmdDisconnect, "断开连接")
 
 	appendWinMenuItem(hMenu, mfSeparator, 0, "")
-	appendWinMenuItem(hMenu, mfString, menuCmdCopySOCKS, "Copy SOCKS5")
-	appendWinMenuItem(hMenu, mfString, menuCmdCopyPAC, "Copy PAC URL")
+	appendWinMenuItem(hMenu, mfString, menuCmdCopySOCKS, "复制 SOCKS5")
+	appendWinMenuItem(hMenu, mfString, menuCmdCopyPAC, "复制 PAC 地址")
 
 	appendWinMenuItem(hMenu, mfSeparator, 0, "")
 	if snap.ServiceEnabled {
-		// "&&" is a literal ampersand; a single one would mark a mnemonic.
-		appendWinMenuItem(hMenu, mfString, menuCmdDisconnectQuit, "Disconnect && Quit")
+		appendWinMenuItem(hMenu, mfString, menuCmdDisconnectQuit, "断开并退出")
 	}
-	appendWinMenuItem(hMenu, mfString, menuCmdQuit, "Quit")
+	appendWinMenuItem(hMenu, mfString, menuCmdQuit, "退出")
 
 	var pt pointW
 	_, _, _ = procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))

@@ -546,7 +546,7 @@ func (c *SNIClient) writeMenuLayout(w *dbusWriter) {
 	}
 	items := []itemSpec{
 		{id: 1, label: trayStatusText(snap), enabled: false},
-		{id: 2, label: "Open", enabled: true},
+		{id: 2, label: "打开面板", enabled: true},
 		{id: 10, sep: true, enabled: true},
 	}
 	if snap.Catalog.Has(BackendEasyConnect) {
@@ -556,9 +556,9 @@ func (c *SNIClient) writeMenuLayout(w *dbusWriter) {
 		items = append(items, itemSpec{id: 4, label: BackendATrust.Title(), enabled: true})
 	}
 	items = append(items,
-		itemSpec{id: 5, label: "Disconnect", enabled: snap.ServiceEnabled},
+		itemSpec{id: 5, label: "断开连接", enabled: snap.ServiceEnabled},
 		itemSpec{id: 11, sep: true, enabled: true},
-		itemSpec{id: 6, label: "Quit", enabled: true},
+		itemSpec{id: 6, label: "退出", enabled: true},
 	)
 
 	w.writeArray(1, func(cw *dbusWriter) {

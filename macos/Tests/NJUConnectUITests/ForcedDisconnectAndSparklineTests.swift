@@ -188,8 +188,8 @@ final class ForcedDisconnectAndSparklineTests: XCTestCase {
         XCTAssertEqual(model.scenario, .transportFailed)
         XCTAssertEqual(model.phase, .degraded)
         XCTAssertFalse(model.isServiceEnabled, "Segmented switch must reflect Off after forced disconnect.")
-        XCTAssertEqual(model.retryDetail, "Session disconnected unexpectedly.")
-        XCTAssertEqual(model.retryTitle, "Retry")
+        XCTAssertEqual(model.retryDetail, "连接意外中断。")
+        XCTAssertEqual(model.retryTitle, "重新连接")
         XCTAssertEqual(model.statusDetail, "")
         XCTAssertTrue(model.downloadRateSamples.isEmpty)
         XCTAssertTrue(model.uploadRateSamples.isEmpty)
@@ -197,7 +197,7 @@ final class ForcedDisconnectAndSparklineTests: XCTestCase {
         // Subsequent background polls while stopped must not overwrite the degraded recovery state.
         model.refreshRuntimeStatus()
         XCTAssertEqual(model.scenario, .transportFailed)
-        XCTAssertEqual(model.retryDetail, "Session disconnected unexpectedly.")
+        XCTAssertEqual(model.retryDetail, "连接意外中断。")
 
         // One-click Retry reconnects cleanly.
         model.retry()
@@ -239,8 +239,8 @@ final class ForcedDisconnectAndSparklineTests: XCTestCase {
         )
         XCTAssertEqual(model.scenario, .credentialRejected)
         XCTAssertFalse(model.isServiceEnabled)
-        XCTAssertEqual(model.retryTitle, "Reset")
-        XCTAssertEqual(model.retryDetail, "Saved session expired. Sign in again.")
+        XCTAssertEqual(model.retryTitle, "修改密码")
+        XCTAssertEqual(model.retryDetail, "会话已过期，请重新登录。")
         XCTAssertEqual(model.actionMessage, "aTrust transport: saved aTrust session has expired")
 
         // Subsequent polls must keep the credential recovery prompt intact while user interacts with it.

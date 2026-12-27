@@ -12,8 +12,8 @@ struct BackendSwitch: View {
 
     var body: some View {
         Picker("VPN", selection: selection) {
-            Text("Off").tag(Selection.off)
-            ForEach(NJUConnectBackend.allCases) { backend in
+            Text("关闭").tag(Selection.off)
+            ForEach(model.availableBackends) { backend in
                 Text(backend.title).tag(Selection.backend(backend))
             }
         }
@@ -22,8 +22,7 @@ struct BackendSwitch: View {
         .disabled(model.isPerformingAction || !model.canControlService)
         .padding(.horizontal, 12)
         .padding(.bottom, 10)
-        .accessibilityLabel("VPN backend and service")
-        .help("Choose Off, EasyConnect, or aTrust.")
+        .accessibilityLabel("连接方式")
     }
 
     private var selection: Binding<Selection> {

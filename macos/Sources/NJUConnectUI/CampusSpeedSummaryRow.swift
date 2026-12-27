@@ -36,7 +36,7 @@ struct CampusSpeedSummaryRow: View {
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.tertiary)
                     .frame(width: 14)
-                    .accessibilityLabel("Open speed inspector")
+                    .accessibilityLabel("打开测速面板")
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,20 +77,20 @@ func campusSpeedSummary(for speedTest: SpeedTestController) -> CampusSpeedSummar
         let label: String
         switch speedTest.phase {
         case .downloading:
-            label = "Installing"
+            label = "安装中"
         case .probing:
-            label = "Probing"
+            label = "探测中"
         case .measuring:
             switch speedTest.activeMeasurementPhase {
             case "download":
-                label = "Downloading"
+                label = "测下行"
             case "upload":
-                label = "Uploading"
+                label = "测上行"
             default:
-                label = "Measuring"
+                label = "测速中"
             }
         default:
-            label = "Working"
+            label = "处理中"
         }
         return CampusSpeedSummary(label: label, tint: nil, showsProgress: true)
     }
@@ -98,18 +98,18 @@ func campusSpeedSummary(for speedTest: SpeedTestController) -> CampusSpeedSummar
     let label: String
     switch (speedTest.phase, speedTest.reachabilityState) {
     case (.componentRequired, _):
-        label = "Setup needed"
+        label = "缺少组件"
     case (.connectionRequired, _):
-        label = "VPN needed"
+        label = "请先连接"
     case (.failed, _), (_, .failed):
-        label = "Unreachable"
+        label = "不可达"
     case (_, .probing):
-        label = "Checking"
+        label = "探测中"
     default:
         label = campusSpeedResultText(for: speedTest)
             ?? (speedTest.latencyMs.map {
                 String(format: "%.0f ms", $0)
-            } ?? "Not tested")
+            } ?? "未测速")
     }
 
     switch speedTest.reachabilityState {
@@ -159,11 +159,11 @@ func campusSpeedHelp(for speedTest: SpeedTestController) -> String {
         details.append(campusRouteTitle(route))
     }
     if let latencyMs = speedTest.latencyMs {
-        details.append(String(format: "Latency %.0f ms", latencyMs))
+        details.append(String(format: "延迟 %.0f ms", latencyMs))
     }
     return details.joined(separator: " · ")
 }
 
 func campusRouteTitle(_ route: String) -> String {
-    route == "direct" ? "Direct campus route" : "Via nju-connect"
+    route == "direct" ? "校园直连" : "经由 nju-connect"
 }

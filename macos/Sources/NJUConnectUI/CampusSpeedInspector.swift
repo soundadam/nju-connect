@@ -37,7 +37,7 @@ private struct InspectorHeader: View {
             .frame(width: 12)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("Campus speed")
+                Text("校园测速")
                     .font(.system(size: 13, weight: .semibold))
                 Text(subtitle)
                     .font(.caption)
@@ -56,8 +56,8 @@ private struct InspectorHeader: View {
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .disabled(speedTest.isLatencySampling || speedTest.isRunning)
-            .help("Probe speed.nju.edu.cn again")
-            .accessibilityLabel("Probe again")
+            .help("重新探测 speed.nju.edu.cn")
+            .accessibilityLabel("重新探测")
         }
         .padding(.horizontal, 12)
         .padding(.top, 10)
@@ -65,7 +65,7 @@ private struct InspectorHeader: View {
     }
 
     private var subtitle: String {
-        let route = speedTest.route.map(campusRouteTitle) ?? "Route pending"
+        let route = speedTest.route.map(campusRouteTitle) ?? "待探测"
         return "speed.nju.edu.cn · \(route)"
     }
 }
@@ -75,19 +75,19 @@ private struct LatencySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            PanelSectionTitle("Latency", caption: "HTTP · last 10")
+            PanelSectionTitle("延迟")
 
             PanelChart(
                 series: [
                     MetricSparklineSeries(id: "latency", samples: speedTest.latencySamples, color: .brand, filled: true),
                 ],
-                placeholder: "No successful probes yet"
+                placeholder: "暂无数据"
             )
 
             HStack(alignment: .top, spacing: 8) {
-                PanelStat(label: "Median", value: milliseconds(median(of: speedTest.latencySamples)))
-                PanelStat(label: "Min", value: milliseconds(speedTest.latencySamples.min()))
-                PanelStat(label: "Max", value: milliseconds(speedTest.latencySamples.max()))
+                PanelStat(label: "中位", value: milliseconds(median(of: speedTest.latencySamples)))
+                PanelStat(label: "最小", value: milliseconds(speedTest.latencySamples.min()))
+                PanelStat(label: "最大", value: milliseconds(speedTest.latencySamples.max()))
             }
         }
         .padding(.horizontal, 12)
@@ -104,7 +104,7 @@ private struct BandwidthSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            PanelSectionTitle(title: "Bandwidth") {
+            PanelSectionTitle(title: "带宽") {
                 bandwidthAction
             }
 
@@ -113,17 +113,17 @@ private struct BandwidthSection: View {
                     MetricSparklineSeries(id: "download", samples: speedTest.downloadSamples, color: .brand, filled: true),
                     MetricSparklineSeries(id: "upload", samples: speedTest.uploadSamples, color: .secondary),
                 ],
-                placeholder: "No bandwidth run yet"
+                placeholder: "暂无数据"
             )
 
             HStack(alignment: .top, spacing: 8) {
                 PanelStat(
-                    label: "Download",
+                    label: "下行",
                     value: mbps(speedTest.downloadMbps ?? speedTest.lastResult?.downloadMbps),
                     tint: .brand
                 )
                 PanelStat(
-                    label: "Upload",
+                    label: "上行",
                     value: mbps(speedTest.uploadMbps ?? speedTest.lastResult?.uploadMbps),
                     tint: .secondary
                 )
@@ -152,23 +152,23 @@ private struct BandwidthSection: View {
     @ViewBuilder
     private var bandwidthAction: some View {
         if speedTest.isRunning {
-            Button("Cancel", action: speedTest.cancel)
+            Button("取消", action: speedTest.cancel)
                 .controlSize(.small)
         } else if speedTest.phase == .componentRequired {
-            Button("Set Up", action: speedTest.confirmComponentDownload)
+            Button("安装组件", action: speedTest.confirmComponentDownload)
                 .controlSize(.small)
                 .disabled(speedTest.componentInstallSource.isEmpty)
                 .help(componentDownloadDescription)
         } else if speedTest.phase == .connectionRequired, speedTest.canRetryAfterConnection {
-            Button("Retry", action: speedTest.retryAfterConnection)
+            Button("重试", action: speedTest.retryAfterConnection)
                 .controlSize(.small)
         } else if speedTest.phase == .connectionRequired {
-            Text("Waiting for VPN")
+            Text("请先连接")
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
         } else {
             Button(
-                campusSpeedResultText(for: speedTest) == nil ? "Start" : "Test Again",
+                campusSpeedResultText(for: speedTest) == nil ? "测速" : "重测",
                 action: speedTest.start
             )
             .controlSize(.small)
@@ -179,15 +179,15 @@ private struct BandwidthSection: View {
     /// result, since the figures above already say it.
     private var status: String? {
         if let live = campusLiveMeasurementText(for: speedTest) {
-            return "Measuring \(live)"
+            return "测速中 \(live)"
         }
         switch speedTest.phase {
         case .downloading:
-            return "Installing helper…"
+            return "正在安装测速组件…"
         case .probing:
-            return "Probing route…"
+            return "正在探测线路…"
         case .measuring:
-            return "Measuring…"
+            return "测速中…"
         case .componentRequired, .connectionRequired, .failed:
             return speedTest.message
         case .idle, .completed:

@@ -6,21 +6,21 @@ import "context"
 func trayStatusWord(s Scenario) string {
 	switch s {
 	case ScenarioSetup:
-		return "Not set up"
+		return "未配置"
 	case ScenarioConnecting:
-		return "Connecting"
+		return "连接中"
 	case ScenarioWaitingMFA, ScenarioWaitingOAuth:
-		return "Verify"
+		return "待验证"
 	case ScenarioConnected:
-		return "Connected"
+		return "已连接"
 	case ScenarioReconnecting:
-		return "Reconnecting"
+		return "重连中"
 	case ScenarioCredentialRejected:
-		return "Auth failed"
+		return "认证失败"
 	case ScenarioTransportFailed:
-		return "Disconnected"
+		return "已断开"
 	default:
-		return "Off"
+		return "未连接"
 	}
 }
 
